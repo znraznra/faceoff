@@ -112,17 +112,26 @@ class TestValidateVideoDuration:
 
             validate_video_duration(str(tmp_path / "test.mp4"))
 
-    def test_duration_over_limit(self, tmp_path):
-        """Should raise for videos over limit."""
+    def test_long_videos_have_no_limit(self, tmp_path):
+        """Videos stream in chunks, so any length is accepted."""
         from utils.validation import validate_video_duration
 
         with patch("utils.video_io.probe_video") as mock_probe:
-            mock_probe.return_value = {"duration": 600}
+            mock_probe.return_value = {"duration": 4 * 3600}
 
-            with pytest.raises(ValueError) as exc_info:
-                validate_video_duration(str(tmp_path / "long.mp4"))
+            validate_video_duration(str(tmp_path / "long.mp4"))
 
-            assert "too long" in str(exc_info.value).lower()
+    def test_large_video_skips_size_limit(self, tmp_path):
+        """A video bigger than limits.max_file_size_mb is still accepted."""
+        from utils.validation import validate_video_file
+
+        video = tmp_path / "big.mp4"
+        video.write_bytes(b"0" * 2048)
+        with patch("utils.validation.validate_file_size") as size, patch(
+            "utils.video_io.probe_video", return_value={"duration": 7200}
+        ):
+            assert validate_video_file(str(video))
+        size.assert_not_called()
 
     def test_invalid_video_file(self, tmp_path):
         """Should raise for invalid video files."""
@@ -147,10 +156,13 @@ class TestValidateGifFrames:
         # sample_gif has 5 frames
         validate_gif_frames(str(sample_gif))
 
-    def test_too_many_frames(self, tmp_path):
+    def test_too_many_frames(self, tmp_path, monkeypatch):
         """Should raise for GIFs with too many frames."""
-        from utils.constants import MAX_GIF_FRAMES
+        from utils import validation
         from utils.validation import validate_gif_frames
+
+        MAX_GIF_FRAMES = 20
+        monkeypatch.setattr(validation, "MAX_GIF_FRAMES", MAX_GIF_FRAMES)
 
         # Create GIF with many frames
         frames = []
@@ -469,3 +481,21 @@ class TestGradioPathAndMappings:
         gif.n_frames = 2
         assert is_animated_gif_image(gif) is True
         assert is_animated_gif_image(Image.new("RGB", (8, 8))) is False
+
+
+def test_gif_frame_limit_zero_means_unlimited(tmp_path, monkeypatch):
+    from PIL import Image
+
+    from utils import validation
+
+    frames = [Image.new("RGB", (8, 8), (i, 0, 0)) for i in range(12)]
+    path = tmp_path / "long.gif"
+    frames[0].save(path, save_all=True, append_images=frames[1:])
+    monkeypatch.setattr(validation, "MAX_GIF_FRAMES", 0)
+    validation.validate_gif_frames(str(path))
+    assert validation.validate_gif_file(str(path), max_frames=0)
+    monkeypatch.setattr(validation, "MAX_GIF_FRAMES", 5)
+    import pytest
+
+    with pytest.raises(ValueError, match="too many frames"):
+        validation.validate_gif_frames(str(path))

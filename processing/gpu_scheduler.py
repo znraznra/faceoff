@@ -7,16 +7,17 @@ from typing import Dict, List
 
 import torch
 
+from utils import torch_device as tdev
 from utils.memory_manager import MemoryManager
 
 logger = logging.getLogger("FaceOff")
 
 
 def _gpu_free_vram_mb(device_id: int) -> float:
-    if not torch.cuda.is_available():
+    if not tdev.is_available():
         return 100.0
     try:
-        free_bytes, _total = torch.cuda.mem_get_info(device_id)
+        free_bytes, _total = tdev.mem_get_info(device_id)
         return max(free_bytes / (1024 * 1024), 100.0)
     except Exception:
         return max(MemoryManager(device_id).get_memory_stats()["free_mb"], 100.0)

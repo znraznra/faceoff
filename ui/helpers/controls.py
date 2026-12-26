@@ -100,8 +100,11 @@ def swap_with_button_toggle(fn):
 
     def _run(*args, progress=gr.Progress(track_tqdm=True)):
         yield gr.skip(), gr.update(interactive=False), _hidden_error_box()
+        from utils.server_lifecycle import busy
+
         try:
-            result = fn(*args, progress=progress)
+            with busy():  # idle auto-shutdown waits for this job
+                result = fn(*args, progress=progress)
         except gr.Error as exc:
             yield gr.skip(), gr.update(interactive=True), gr.update(
                 value=swap_error_text(exc), visible=True

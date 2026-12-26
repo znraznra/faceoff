@@ -21,24 +21,18 @@ from ui.helpers.controls import (
 )
 from ui.helpers.face_detection import detect_faces_for_mapping, detect_faces_simple
 from ui.helpers.face_mapping import (
-    add_face_mapping,
     auto_map_single_pair,
-    clear_face_mappings,
-    pick_target_and_map,
-    select_mapping_index,
+    source_select_handler,
+    target_select_handler,
 )
 from ui.helpers.gpu_utils import get_gpu_options
 from utils.constants import (
-    DEFAULT_HAT_MODEL,
     DEFAULT_MODEL,
     DEFAULT_OUTSCALE,
     DEFAULT_PRE_PAD,
-    DEFAULT_SWINIR_MODEL,
     DEFAULT_TILE_SIZE,
     DEFAULT_USE_FP32,
-    HAT_MODEL_OPTIONS,
     MODEL_OPTIONS,
-    SWINIR_MODEL_OPTIONS,
 )
 
 
@@ -49,6 +43,12 @@ def create_image_tab():
         with gr.Row():
             with gr.Column():
                 source_img = gr.Image(type="pil", label="Source Image")
+                extra_sources_img = gr.File(
+                    label="More Source Images (optional, for multi-face swap)",
+                    file_count="multiple",
+                    file_types=["image"],
+                    height=120,
+                )
                 face_info_img = gr.Textbox(
                     label="Face Detection Info", lines=4, interactive=False
                 )
@@ -76,7 +76,8 @@ def create_image_tab():
         with gr.Accordion("🎭 Face Mapping (Multi-Face Swap)", open=False):
             gr.Markdown("""
             **Instructions:**
-            1. Upload both source and target images
+            1. Upload a source image and the target; if the faces you want are in
+               different photos, add them under "More Source Images"
             2. Click "Detect Faces" to preview detected faces
             3. Add mappings: Select which source face goes to which target face
             4. Run swap with your custom mappings
@@ -234,6 +235,7 @@ def create_image_tab():
     # Return all components needed for event binding
     return {
         "source_img": source_img,
+        "extra_sources_img": extra_sources_img,
         "target_img": target_img,
         "result_img": result_img,
         "compare_toggle": compare_toggle,
@@ -334,6 +336,7 @@ def wire_image_tab(img_components, gallery_components):
             img_components["source_img"],
             img_components["target_img"],
             img_components["face_confidence"],
+            img_components["extra_sources_img"],
         ],
         outputs=[
             img_components["source_faces_gallery"],
@@ -360,13 +363,11 @@ def wire_image_tab(img_components, gallery_components):
 
     # Click a thumbnail to choose it; clicking a target maps immediately.
     img_components["source_faces_gallery"].select(
-        lambda evt: select_mapping_index(evt, "Source Face"),
+        source_select_handler("Source Face"),
         outputs=[img_components["mapping_source_idx"]],
     )
     img_components["target_faces_gallery"].select(
-        lambda evt, src, cur: pick_target_and_map(
-            evt, src, cur, add_face_mapping_image, "Target Face"
-        ),
+        target_select_handler(add_face_mapping_image, "Target Face"),
         inputs=[
             img_components["mapping_source_idx"],
             img_components["current_mappings"],
@@ -388,6 +389,14 @@ def wire_image_tab(img_components, gallery_components):
 
     # A new source invalidates index-based mappings too.
     img_components["source_img"].change(
+        clear_face_mappings_image,
+        outputs=[
+            img_components["face_mapping_status"],
+            img_components["current_mappings"],
+        ],
+    )
+    # Extra source images shift source face numbers: old mappings are stale.
+    img_components["extra_sources_img"].change(
         clear_face_mappings_image,
         outputs=[
             img_components["face_mapping_status"],
@@ -436,6 +445,7 @@ def wire_image_tab(img_components, gallery_components):
             img_components["tensorrt_fp16_checkbox"],
             img_components["enhancement_model_selector"],
             img_components["restoration_model_selector"],
+            img_components["extra_sources_img"],
         ],
         outputs=[
             img_components["result_img"],

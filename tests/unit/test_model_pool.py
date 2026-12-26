@@ -55,6 +55,8 @@ def mock_gpu_dependencies():
             return_value=[("CUDAExecutionProvider", {}), "CPUExecutionProvider"],
         ),
         patch("core.model_pool.config") as mock_config,
+        # These tests cover the inswapper load and batch paths.
+        patch("core.model_pool.swap_model", return_value="inswapper_128"),
     ):
 
         # Configure mock torch.cuda
@@ -579,6 +581,7 @@ class TestSwapFaceBatchGpuPaste:
             ),
             patch("core.model_pool.config") as mock_config,
             patch("insightface.model_zoo.get_model") as mock_get_model,
+            patch("core.model_pool.swap_model", return_value="inswapper_128"),
         ):
             mock_torch.Tensor = torch.Tensor
             mock_torch.from_numpy = torch.from_numpy

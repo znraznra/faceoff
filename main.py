@@ -113,12 +113,11 @@ def cleanup_resources() -> None:
         logger.debug("CodeFormer cache cleanup: %s", exc)
 
     try:
-        import torch
+        from utils import torch_device as tdev
 
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        tdev.empty_cache()
     except Exception as exc:
-        logger.debug("CUDA cleanup: %s", exc)
+        logger.debug("GPU cache cleanup: %s", exc)
 
     logger.info("Cleanup complete")
 
@@ -174,16 +173,34 @@ if __name__ == "__main__":
         queue_concurrency,
     )
 
+    from starlette.middleware import Middleware
+
+    from utils import server_lifecycle
+    from utils.lan_access import launch_auth, log_lan_access
+
+    # Idle auto-shutdown: user events reset the countdown, timer ticks don't.
+    server_lifecycle.set_passive_fn_ids(server_lifecycle.passive_fn_ids_for(demo))
+    server_lifecycle.start_idle_watchdog(
+        float(config.get("ui", "idle_shutdown_minutes", default=30) or 0)
+    )
+
+    auth = launch_auth()
+    launch_kwargs = dict(
+        app_kwargs={"middleware": [Middleware(server_lifecycle.ActivityMiddleware)]},
+        server_name=config.server_name,
+        share=config.share,
+        theme=GRADIO_THEME,
+        css=CUSTOM_CSS,
+        # No upload cap: videos have no size limit; images and GIFs are
+        # checked against limits.max_file_size_mb after upload.
+        max_file_size=None,
+        auth=auth,
+    )
+
     # Try the configured port first, then auto-find if busy.
     try:
-        demo.launch(
-            server_name=config.server_name,
-            server_port=config.server_port,
-            share=config.share,
-            theme=GRADIO_THEME,
-            css=CUSTOM_CSS,
-            max_file_size=f"{config.max_file_size_mb}mb",
-        )
+        log_lan_access(config.server_name, config.server_port, auth)
+        demo.launch(server_port=config.server_port, **launch_kwargs)
     except OSError as exc:
         if "Cannot find empty port" in str(exc):
             logger.info(
@@ -191,14 +208,8 @@ if __name__ == "__main__":
             )
             for port in range(7861, 7871):
                 try:
-                    demo.launch(
-                        server_name=config.server_name,
-                        server_port=port,
-                        share=config.share,
-                        theme=GRADIO_THEME,
-                        css=CUSTOM_CSS,
-                        max_file_size=f"{config.max_file_size_mb}mb",
-                    )
+                    log_lan_access(config.server_name, port, auth)
+                    demo.launch(server_port=port, **launch_kwargs)
                     logger.info("Successfully started on port %d", port)
                     break
                 except OSError:

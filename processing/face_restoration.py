@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from utils import torch_device as tdev
 
 logger = logging.getLogger("FaceOff")
 
@@ -95,9 +96,7 @@ class FaceRestorer:
                     arch="clean",
                     channel_multiplier=2,
                     bg_upsampler=None,  # No background upsampling
-                    device=(
-                        f"cuda:{self.device_id}" if torch.cuda.is_available() else "cpu"
-                    ),
+                    device=tdev.device(self.device_id),
                 )
 
             self._initialized = True
@@ -169,8 +168,7 @@ class FaceRestorer:
             del self._restorer
             self._restorer = None
             self._initialized = False
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
+            tdev.empty_cache()
             logger.info("GFPGAN resources released")
 
 

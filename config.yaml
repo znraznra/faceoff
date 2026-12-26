@@ -5,10 +5,9 @@
 # File Limits & Resource Constraints
 # =============================================================================
 limits:
-  max_file_size_mb: 500 # Maximum upload file size in MB
-  max_video_duration_sec: 300 # Maximum video duration in seconds (5 minutes)
+  max_file_size_mb: 500 # Maximum image/GIF upload size in MB (videos have no size or length limit)
   max_image_pixels: 16777216 # Maximum image resolution (4096 * 4096 = 4K)
-  max_gif_frames: 500 # Maximum number of frames in GIF
+  max_gif_frames: 0 # Maximum number of frames in GIF (0 = no limit)
 
 # =============================================================================
 # GPU & Performance Settings
@@ -52,6 +51,28 @@ gpu:
 face_detection:
   # Model paths
   inswapper_model_path: "inswapper_128.onnx"
+  # Face swap model (FaceFusion weights with use restrictions, downloaded to
+  # models/swapper/ on first use, SHA-256 checked):
+  #   hyperswap_1a_256 / 1b / 1c: 256 px, ~400 MB each. 1b and 1c carry more of
+  #     the source identity (skin tone, lips) than 1a.
+  #   ghost_3_256: 256 px, ~850 MB; strong identity, rougher skin.
+  #   simswap_unofficial_512: 512 px, ~240 MB; sharp, but shifts skin colour.
+  #   inswapper_128: the original 128 px model.
+  #   dfm: a per-person DeepFaceLab/DeepFaceLive model (dfm_model_path below).
+  #     Renders the trained person's own face, lips and teeth; the source
+  #     photo's identity is not used.
+  swap_model: hyperswap_1a_256
+  # DFM options (swap_model: dfm). Face type must match the one used in
+  # DeepFaceLab training. dfm_morph only affects AMP models. rct matches the
+  # rendered face's colour to the target's skin.
+  dfm_model_path: ""
+  dfm_face_type: whole_face
+  dfm_morph: 0.75
+  dfm_color_transfer: none
+  # Pixel boost: swap the face at N x the model size as N x N interleaved
+  # passes, for sharper lips/teeth on faces bigger than the model (1 = off).
+  # Costs N^2 inferences per face; no gain on faces smaller than the model.
+  swap_pixel_boost: 1
   buffalo_model_path: "models/buffalo_l"
   face_analysis_name: "buffalo_l"
   face_analysis_det_size: [640, 640]
@@ -64,6 +85,34 @@ face_detection:
   embedding_similarity_threshold: 0.35 # Cosine similarity minimum for same-person match (0.2-0.6)
   embedding_ema_alpha: 0.25 # Blend weight when updating per-slot identity anchor (0.1-0.5)
   ui_padding: 20 # Padding around face thumbnails in UI
+  # Keep hair, hands, food and other objects in front of the face from the
+  # original (BiSeNet face parsing on the target). Off = paste the whole face area.
+  occlusion_mask: true
+  # Extra occluder model for things BiSeNet "sees through": microphones, hands,
+  # forks, food at the mouth. xseg = DeepFaceLab XSeg (GPL-3.0 weights, ~70 MB,
+  # downloaded to models/occluder/ on first use, never committed). none = BiSeNet only.
+  occluder_model: xseg
+  # Keep the target's own teeth and tongue (BiSeNet "inner mouth"). The swap
+  # model redraws teeth from the source face at low resolution, which is blurry
+  # and often the wrong teeth. false = swap the whole mouth (mouth_retention ignored).
+  keep_original_mouth: true
+  # Whose mouth ends up in the swap (needs keep_original_mouth):
+  #   source = the source face's: lips from the swap, teeth lifted from the
+  #            source photo when it shows them, else the target's teeth. Food,
+  #            spoons, straws at the mouth stay the target's.
+  #   full   = the target's lips, teeth, tongue and anything at the mouth.
+  #   auto   = the target's whole mouth only while it is open or something is at it.
+  #   inner  = the target's teeth and tongue only; lips swapped.
+  # Face restoration (GFPGAN/CodeFormer) is masked the same way.
+  mouth_retention: source
+  # Smooth the mask over time per face in video/GIF to stop hair edges shimmering.
+  # 0 = off, up to 0.8. Large changes (hair moving, cuts) pass at once. Above ~0.6
+  # it gets worse: detector landmark jitter starts to drag stale masks along.
+  occlusion_temporal_smoothing: 0.3
+  # Detect Faces on a video/GIF groups faces into people by how alike they
+  # look. Higher = stricter (one person shown twice); lower = looser (two
+  # people merged). 0.3-0.7.
+  identity_cluster_threshold: 0.42
 
   # Resolution-adaptive detection (faster processing)
   adaptive_enabled: true # Enable adaptive resolution
@@ -306,9 +355,16 @@ cleanup:
 # UI Settings
 # =============================================================================
 ui:
-  server_name: "127.0.0.1"
+  # "0.0.0.0" serves the UI to your local network (other devices open
+  # http://<this machine's IP>:7860); "127.0.0.1" keeps it to this machine.
+  # Set FACEOFF_UI_PASSWORD (and optionally FACEOFF_UI_USER, default "faceoff")
+  # in the environment to require a login. Never put the password here.
+  server_name: "0.0.0.0"
   server_port: 7860
   share: false # Create public Gradio link
+  # Stop the server (and free GPU memory) after this many minutes with nobody
+  # using the UI. Never stops during a running swap. 0 = never.
+  idle_shutdown_minutes: 30
   # UI theme: "soft" = original restrained purple/pink look
   #           "neon" = cyber/glass redesign
   # Unknown values fall back to "soft" with a warning.

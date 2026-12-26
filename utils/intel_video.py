@@ -1,11 +1,20 @@
-"""Resolve the B580's DXGI adapter for FFmpeg QSV on Windows.
+"""Resolve the B580's adapter for FFmpeg QSV.
 
-OpenVINO GPU.N indices and DXGI indices are different namespaces. Resolve by
-name/vendor independently; never assume either GPU 0 is the discrete Arc.
+Windows uses a DXGI adapter index; Linux uses a DRM render node. OpenVINO GPU.N
+indices are a different namespace from both. Resolve by name/vendor
+independently; never assume either GPU 0 is the discrete Arc.
 """
 
 import sys
 from functools import lru_cache
+from pathlib import Path
+
+INTEL_VENDOR = 0x8086
+# sysfs has no marketing name, so map the profile's name to PCI device IDs.
+INTEL_PCI_NAMES = {
+    0xE20B: "Intel Arc B580",
+    0xE20C: "Intel Arc B570",
+}
 
 
 def dxgi_adapters():
@@ -80,9 +89,37 @@ def dxgi_adapters():
     return result
 
 
+def drm_render_nodes(sysfs_root="/sys/class/drm"):
+    """Intel DRM render nodes on Linux, named via the PCI device ID table."""
+    result = []
+    for node in sorted(Path(sysfs_root).glob("renderD*")):
+        try:
+            vendor = int((node / "device/vendor").read_text().strip(), 16)
+            device = int((node / "device/device").read_text().strip(), 16)
+        except (OSError, ValueError):
+            continue
+        result.append(
+            {
+                "path": f"/dev/dri/{node.name}",
+                "name": INTEL_PCI_NAMES.get(device, f"PCI {vendor:04x}:{device:04x}"),
+                "vendor": vendor,
+                "device": device,
+            }
+        )
+    return result
+
+
+def qsv_adapters():
+    """Adapter inventory recorded by the verifier on either platform."""
+    return dxgi_adapters() if sys.platform == "win32" else drm_render_nodes()
+
+
 @lru_cache(maxsize=1)
 def qsv_device_args():
     from utils.config_manager import config
+
+    if sys.platform != "win32":
+        return _linux_qsv_device_args(config)
 
     expected = config.get("runtime", "device_name_contains", default="B580")
     matches = [
@@ -101,6 +138,27 @@ def qsv_device_args():
     return [
         "-init_hw_device",
         f"qsv=faceoff:hw,child_device={index},child_device_type=d3d11va",
+        "-filter_hw_device",
+        "faceoff",
+    ]
+
+
+def _linux_qsv_device_args(config):
+    expected = config.get("runtime", "device_name_contains", default="B580")
+    requested = config.get("streaming", "qsv_render_node")
+    nodes = [n for n in drm_render_nodes() if n["vendor"] == INTEL_VENDOR]
+    if requested is not None:
+        matches = [n for n in nodes if n["path"] == str(requested)]
+    else:
+        matches = [n for n in nodes if expected.lower() in n["name"].lower()]
+    if len(matches) != 1:
+        raise RuntimeError(
+            f"Select exactly one Intel QSV render node matching {expected!r}; "
+            f"found {nodes}. Set streaming.qsv_render_node to override."
+        )
+    return [
+        "-init_hw_device",
+        f"qsv=faceoff:hw,child_device={matches[0]['path']},child_device_type=vaapi",
         "-filter_hw_device",
         "faceoff",
     ]

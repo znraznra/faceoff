@@ -12,8 +12,12 @@ function Run-Python {
     if ($LASTEXITCODE -ne 0) { throw "Python command failed: $args" }
 }
 Run-Python -m pip install 'pip==25.1.1' 'setuptools==78.1.0' 'wheel==0.45.1'
-$torchIndex = if ($Profile -eq 'p600') { 'https://download.pytorch.org/whl/cu126' } else { 'https://download.pytorch.org/whl/cpu' }
-Run-Python -m pip install 'torch==2.6.0' 'torchvision==0.21.0' --index-url $torchIndex
+if ($Profile -eq 'p600') {
+    Run-Python -m pip install 'torch==2.6.0' 'torchvision==0.21.0' --index-url 'https://download.pytorch.org/whl/cu126'
+} else {
+    # Intel XPU build: restoration/upscaling run on the Arc GPU.
+    Run-Python -m pip install 'torch==2.13.0' 'torchvision==0.28.0' --index-url 'https://download.pytorch.org/whl/xpu'
+}
 Run-Python -m pip install 'numpy==1.26.4' 'Cython==3.0.12'
 # BasicSR's build isolation otherwise downloads another, unpinned Torch stack.
 Run-Python -m pip install --no-build-isolation -r "requirements/$Profile.txt"

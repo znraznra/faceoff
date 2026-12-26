@@ -54,7 +54,6 @@ def temp_config(tmp_path, reset_config):
     config_content = """
 limits:
   max_file_size_mb: 100
-  max_video_duration_sec: 60
   max_image_pixels: 4194304
   max_gif_frames: 100
 

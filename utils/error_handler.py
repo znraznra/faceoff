@@ -581,7 +581,7 @@ def convert_to_faceoff_error(
         return ModelError(str(error), context.get("model_name"))
 
     # GPU errors
-    if "cuda" in error_str or "gpu" in error_str:
+    if "cuda" in error_str or "xpu" in error_str or "gpu" in error_str:
         return GPUError(str(error))
 
     # Default to base error

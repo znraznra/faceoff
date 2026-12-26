@@ -14,7 +14,6 @@ from utils.constants import (
     MAX_FILE_SIZE_MB,
     MAX_GIF_FRAMES,
     MAX_IMAGE_PIXELS,
-    MAX_VIDEO_DURATION_SEC,
 )
 
 logger = logging.getLogger("FaceOff")
@@ -100,28 +99,17 @@ def validate_image_resolution(image_path: str) -> None:
 
 def validate_video_duration(video_path: str) -> None:
     """
-    Validate video duration is within limits.
-
-    Args:
-        video_path: Path to video file
+    Check that a video's metadata can be read. There is no length limit:
+    videos are streamed in small chunks, so memory does not grow with length.
 
     Raises:
-        ValueError: If video duration exceeds limit
+        ValueError: If the video cannot be probed
     """
     try:
         from utils import video_io
 
         meta = video_io.probe_video(video_path)
         duration = meta.get("duration", 0) or 0
-
-        if duration > MAX_VIDEO_DURATION_SEC:
-            minutes = duration / 60
-            max_minutes = MAX_VIDEO_DURATION_SEC / 60
-            raise ValueError(
-                f"Video too long: {minutes:.1f} minutes. "
-                f"Maximum: {max_minutes:.0f} minutes"
-            )
-
         logger.info("Video duration: %.1f seconds", duration)
     except ValueError:
         raise
@@ -150,7 +138,7 @@ def validate_gif_frames(gif_path: str) -> None:
         except EOFError:
             pass
 
-        if frame_count > MAX_GIF_FRAMES:
+        if MAX_GIF_FRAMES > 0 and frame_count > MAX_GIF_FRAMES:  # 0 = no limit
             raise ValueError(
                 f"GIF has too many frames: {frame_count}. "
                 f"Maximum: {MAX_GIF_FRAMES} frames"
@@ -297,18 +285,12 @@ def validate_image_file(
     return True
 
 
-def validate_video_file(
-    file_path: str,
-    max_size_mb: int = MAX_FILE_SIZE_MB,
-    max_duration_sec: int = MAX_VIDEO_DURATION_SEC,
-) -> bool:
+def validate_video_file(file_path: str) -> bool:
     """
-    Validate a video file (size and duration).
+    Validate a video file is readable. Videos have no size or length limit.
 
     Args:
         file_path: Path to video file
-        max_size_mb: Maximum file size in MB
-        max_duration_sec: Maximum duration in seconds
 
     Returns:
         True if validation passes
@@ -316,7 +298,6 @@ def validate_video_file(
     Raises:
         ValueError: If validation fails
     """
-    validate_file_size(file_path, max_size_mb)
     validate_video_duration(file_path)
 
     logger.info("Video file validated: %s", file_path)
@@ -354,7 +335,7 @@ def validate_gif_file(
         except EOFError:
             pass
 
-        if frame_count > max_frames:
+        if max_frames > 0 and frame_count > max_frames:  # 0 = no limit
             raise ValueError(
                 f"GIF has too many frames: {frame_count}. "
                 f"Maximum: {max_frames} frames"

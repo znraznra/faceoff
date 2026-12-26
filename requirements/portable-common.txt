@@ -9,7 +9,7 @@ PyYAML==6.0.2
 scipy==1.15.3
 scikit-image==0.25.2
 albumentations==2.0.8
-gradio==5.49.1
+gradio==6.22.0
 imageio==2.34.2
 imageio-ffmpeg==0.6.0
 ffmpeg-python==0.2.0
@@ -21,7 +21,9 @@ realesrgan==0.3.0
 gfpgan==1.3.8
 basicsr==1.4.2
 facexlib==0.3.0
-transformers==4.46.3
+transformers==5.14.1
+tokenizers==0.22.2
+huggingface-hub==1.26.0
 codeformer-pip==0.0.4
 pytest==8.3.5
 pytest-cov==6.1.1

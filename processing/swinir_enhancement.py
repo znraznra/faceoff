@@ -8,7 +8,7 @@ Performance optimizations (in order of preference):
 1. torch.compile() - PyTorch 2.0+ with Triton (Linux only, ~30-50% speedup)
 2. BetterTransformer - HuggingFace optimum (cross-platform, ~20-40% speedup)
 3. SDPA (Scaled Dot Product Attention) - PyTorch 2.0+ native (cross-platform)
-4. FP16 autocast - Always enabled on CUDA (reduced memory, faster)
+4. FP16 autocast - Always enabled on CUDA and Intel XPU (reduced memory, faster)
 """
 
 import gc
@@ -18,6 +18,8 @@ from typing import Optional, Tuple
 import cv2
 import numpy as np
 import torch
+
+from utils import torch_device as tdev
 from PIL import Image
 
 from utils.lru_cache import LRUModelCache
@@ -91,8 +93,7 @@ def _cleanup_swinir_model(model_tuple):
         processor, model, device = model_tuple
         del model
         del processor
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        tdev.empty_cache()
     except Exception:
         pass
 
@@ -162,7 +163,7 @@ def _get_swinir_model(model_name: str = DEFAULT_SWINIR_MODEL, gpu_id: int = 0) -
     model = Swin2SRForImageSuperResolution.from_pretrained(model_id)
 
     # Move to GPU
-    device = torch.device(f"cuda:{gpu_id}" if torch.cuda.is_available() else "cpu")
+    device = tdev.device(gpu_id)
     model = model.to(device)
     model.eval()
 
@@ -251,8 +252,7 @@ def clear_swinir_cache() -> None:
     """Clear the Swin2SR model cache to free GPU memory."""
     global _swinir_cache
     _swinir_cache.clear()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
+    tdev.empty_cache()
     gc.collect()
     logger.info("Swin2SR model cache cleared")
 
@@ -284,8 +284,8 @@ def enhance_image_swinir(
         Enhanced image (BGR format) or None if failed
     """
     try:
-        if clear_cache and torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        if clear_cache and tdev.is_available():
+            tdev.empty_cache()
 
         # Get model
         processor, model, device = _get_swinir_model(model_name, gpu_id)
@@ -297,11 +297,11 @@ def enhance_image_swinir(
         # Process image
         inputs = processor(pil_image, return_tensors="pt").to(device)
 
-        # Inference with FP16 autocast for speed (if on CUDA)
+        # Inference with FP16 autocast for speed (CUDA or Intel XPU)
         with torch.no_grad():
-            if device.type == "cuda":
+            if device.type in ("cuda", "xpu"):
                 # FP16 inference - faster and lower memory
-                with torch.autocast(device_type="cuda", dtype=torch.float16):
+                with torch.autocast(device_type=device.type, dtype=torch.float16):
                     outputs = model(**inputs)
             else:
                 outputs = model(**inputs)

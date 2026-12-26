@@ -22,25 +22,19 @@ from ui.helpers.controls import (
 )
 from ui.helpers.face_detection import detect_faces_gif, detect_faces_simple
 from ui.helpers.face_mapping import (
-    add_face_mapping,
     auto_map_single_pair,
-    clear_face_mappings,
-    pick_target_and_map,
-    select_mapping_index,
+    source_select_handler,
+    target_select_handler,
 )
 from ui.helpers.gpu_utils import get_gpu_options
 from ui.helpers.preview import show_gif_preview
 from utils.constants import (
-    DEFAULT_HAT_MODEL,
     DEFAULT_MODEL,
     DEFAULT_OUTSCALE,
     DEFAULT_PRE_PAD,
-    DEFAULT_SWINIR_MODEL,
     DEFAULT_TILE_SIZE,
     DEFAULT_USE_FP32,
-    HAT_MODEL_OPTIONS,
     MODEL_OPTIONS,
-    SWINIR_MODEL_OPTIONS,
 )
 
 
@@ -51,6 +45,12 @@ def create_gif_tab():
         with gr.Row():
             with gr.Column():
                 source_gif = gr.Image(type="pil", label="Source Image")
+                extra_sources_gif = gr.File(
+                    label="More Source Images (optional, for multi-face swap)",
+                    file_count="multiple",
+                    file_types=["image"],
+                    height=120,
+                )
                 face_info_gif = gr.Textbox(
                     label="Face Detection Info", lines=4, interactive=False
                 )
@@ -85,7 +85,8 @@ def create_gif_tab():
         with gr.Accordion("🎭 Face Mapping (Multi-Face Swap)", open=False):
             gr.Markdown("""
             **Instructions:**
-            1. Upload source image and target GIF
+            1. Upload a source image and the target; if the faces you want are in
+               different photos, add them under "More Source Images"
             2. Click "Detect Faces": the whole GIF is scanned and every
                different person gets one thumbnail, even if they only show up later
             3. Click a source face, then click the target person it should replace
@@ -242,6 +243,7 @@ def create_gif_tab():
     # Return all components needed for event binding
     return {
         "source_gif": source_gif,
+        "extra_sources_gif": extra_sources_gif,
         "target_gif_file": target_gif_file,
         "target_gif_preview": target_gif_preview,
         "result_gif": result_gif,
@@ -361,6 +363,7 @@ def wire_gif_tab(gif_components, gallery_components):
             gif_components["source_gif"],
             gif_components["target_gif_file"],
             gif_components["face_confidence_gif"],
+            gif_components["extra_sources_gif"],
         ],
         outputs=[
             gif_components["source_faces_gallery_gif"],
@@ -401,13 +404,11 @@ def wire_gif_tab(gif_components, gallery_components):
 
     # Click a thumbnail to choose it; clicking a target maps immediately.
     gif_components["source_faces_gallery_gif"].select(
-        lambda evt: select_mapping_index(evt, "Source Face"),
+        source_select_handler("Source Face"),
         outputs=[gif_components["mapping_source_idx_gif"]],
     )
     gif_components["target_faces_gallery_gif"].select(
-        lambda evt, src, cur: pick_target_and_map(
-            evt, src, cur, add_face_mapping_gif, "Target Face"
-        ),
+        target_select_handler(add_face_mapping_gif, "Target Face"),
         inputs=[
             gif_components["mapping_source_idx_gif"],
             gif_components["current_mappings_gif"],
@@ -435,6 +436,14 @@ def wire_gif_tab(gif_components, gallery_components):
             gif_components["current_mappings_gif"],
         ],
     )
+    # Extra source images shift source face numbers: old mappings are stale.
+    gif_components["extra_sources_gif"].change(
+        clear_face_mappings_gif,
+        outputs=[
+            gif_components["face_mapping_status_gif"],
+            gif_components["current_mappings_gif"],
+        ],
+    )
 
     # GIF processing button with auto-refresh of gallery
     gif_components["run_gif_btn"].click(
@@ -456,6 +465,7 @@ def wire_gif_tab(gif_components, gallery_components):
             gif_components["tensorrt_fp16_checkbox_gif"],
             gif_components["enhancement_model_selector_gif"],
             gif_components["restoration_model_selector_gif"],
+            gif_components["extra_sources_gif"],
         ],
         outputs=[
             gif_components["result_gif"],

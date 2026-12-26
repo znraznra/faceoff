@@ -22,6 +22,7 @@ from processing.orchestrator import ProcessOptions, process_media
 from ui.helpers.face_mapping import add_face_mapping as helper_add_mapping
 from ui.helpers.face_mapping import clear_face_mappings as helper_clear_mappings
 from ui.helpers.gallery_utils import invalidate_gallery_for_new_file
+from ui.helpers.source_images import load_extra_source_images
 from utils.config_manager import config
 from utils.constants import (
     DEFAULT_HAT_MODEL,
@@ -82,6 +83,7 @@ def _process_input(
     enhancement_model: str = "RealESRGAN",
     restoration_model: str = "GFPGAN",
     progress=None,
+    extra_sources=None,
     *,
     media_kind: str = "image",
     expected_media_type: Optional[str] = None,
@@ -144,7 +146,8 @@ def _process_input(
             target_image_path, Image.Image
         ):
             validate_safe_path(target_path)
-        validate_file_size(target_path)
+        if media_type != "video":  # videos stream in chunks: no size limit
+            validate_file_size(target_path)
 
         if media_type == "image":
             validate_image_resolution(target_path)
@@ -179,6 +182,7 @@ def _process_input(
                 model_name = MODEL_OPTIONS[DEFAULT_MODEL]["model_name"]
 
         source_array = np.array(source_image)
+        extra_source_arrays = load_extra_source_images(extra_sources)
         mapping_manager = get_face_mapping_manager(media_kind)
         mappings = mapping_manager.get()
         logger.info("Face mapping manager returned (%s): %s", media_kind, mappings)
@@ -224,6 +228,7 @@ def _process_input(
             gpu_selection=gpu_selection,
             face_mappings=mappings,
             target_identities=target_identities,
+            extra_source_images=extra_source_arrays or None,
             model_name=model_name,
             denoise_strength=denoise_strength,
             use_fp32=use_fp32,
@@ -305,6 +310,7 @@ def process_image(
     tensorrt_fp16: bool = True,
     enhancement_model: str = "RealESRGAN",
     restoration_model: str = "GFPGAN",
+    extra_sources=None,
     progress=None,
 ):
     """Process an image face swap."""
@@ -328,6 +334,7 @@ def process_image(
         enhancement_model,
         restoration_model,
         progress=progress,
+        extra_sources=extra_sources,
         media_kind="image",
         expected_media_type="image",
     )
@@ -350,6 +357,7 @@ def process_gif(
     tensorrt_fp16: bool = True,
     enhancement_model: str = "RealESRGAN",
     restoration_model: str = "GFPGAN",
+    extra_sources=None,
     progress=None,
 ):
     """Process a GIF face swap."""
@@ -373,6 +381,7 @@ def process_gif(
         enhancement_model,
         restoration_model,
         progress=progress,
+        extra_sources=extra_sources,
         media_kind="gif",
         expected_media_type="gif",
     )
@@ -395,6 +404,7 @@ def process_video(
     tensorrt_fp16: bool = True,
     enhancement_model: str = "RealESRGAN",
     restoration_model: str = "GFPGAN",
+    extra_sources=None,
     progress=None,
 ):
     """Process a video face swap."""
@@ -418,6 +428,7 @@ def process_video(
         enhancement_model,
         restoration_model,
         progress=progress,
+        extra_sources=extra_sources,
         media_kind="video",
         expected_media_type="video",
     )

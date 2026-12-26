@@ -204,22 +204,6 @@ class TestVideoValidation:
     """Tests for video input validation."""
 
     @pytest.mark.integration
-    def test_duration_limit_enforcement(self):
-        """Test video duration limits are enforced."""
-        from utils.validation import validate_video_file
-
-        # Mock a video file info
-        max_duration = 300  # 5 minutes
-
-        # Test within limits
-        video_duration = 120  # 2 minutes
-        assert video_duration <= max_duration
-
-        # Test exceeding limits
-        video_duration = 600  # 10 minutes
-        assert video_duration > max_duration
-
-    @pytest.mark.integration
     def test_resolution_validation(self):
         """Test video resolution is validated."""
         max_width = 4096

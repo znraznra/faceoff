@@ -11,6 +11,16 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 logger = logging.getLogger("FaceOff")
 
 
+_SWAP_MODELS = (
+    "hyperswap_1a_256",
+    "hyperswap_1b_256",
+    "hyperswap_1c_256",
+    "ghost_3_256",
+    "simswap_unofficial_512",
+    "inswapper_128",
+    "dfm",
+)
+
 class ConfigValidator:
     """
     Validates configuration values against a schema.
@@ -29,12 +39,6 @@ class ConfigValidator:
             500,
             "Maximum file size in MB (1-2000)",
         ),
-        "limits.max_video_duration_sec": (
-            int,
-            lambda v: (1 <= v <= 3600, max(1, min(v, 3600))),
-            300,
-            "Maximum video duration in seconds (1-3600)",
-        ),
         "limits.max_image_pixels": (
             int,
             lambda v: (1000000 <= v <= 100000000, max(1000000, min(v, 100000000))),
@@ -43,9 +47,9 @@ class ConfigValidator:
         ),
         "limits.max_gif_frames": (
             int,
-            lambda v: (1 <= v <= 2000, max(1, min(v, 2000))),
+            lambda v: (0 <= v <= 2000, max(0, min(v, 2000))),
             500,
-            "Maximum GIF frames (1-2000)",
+            "Maximum GIF frames (0 = no limit, else up to 2000)",
         ),
         # GPU
         "gpu.batch_size": (
@@ -93,6 +97,81 @@ class ConfigValidator:
             None,
             True,
             "Use recognition embeddings across scene cuts",
+        ),
+        "face_detection.occlusion_mask": (
+            bool,
+            None,
+            True,
+            "Keep hair, hands and objects in front of the face",
+        ),
+        "face_detection.swap_model": (
+            str,
+            lambda v: (
+                v in _SWAP_MODELS,
+                v if v in _SWAP_MODELS else "hyperswap_1a_256",
+            ),
+            "hyperswap_1a_256",
+            "Face swap model (" + ", ".join(_SWAP_MODELS) + ")",
+        ),
+        "face_detection.dfm_face_type": (
+            str,
+            lambda v: (
+                v in ("whole_face", "full_face", "head"),
+                v if v in ("whole_face", "full_face", "head") else "whole_face",
+            ),
+            "whole_face",
+            "Face type the DFM model was trained with (whole_face, full_face, head)",
+        ),
+        "face_detection.dfm_morph": (
+            float,
+            lambda v: (0.0 <= v <= 1.0, max(0.0, min(v, 1.0))),
+            0.75,
+            "AMP DFM morph factor (0-1)",
+        ),
+        "face_detection.dfm_color_transfer": (
+            str,
+            lambda v: (v in ("none", "rct"), v if v in ("none", "rct") else "none"),
+            "none",
+            "Colour transfer for DFM output (none or rct)",
+        ),
+        "face_detection.swap_pixel_boost": (
+            int,
+            lambda v: (v in (1, 2, 3, 4), v if v in (1, 2, 3, 4) else 1),
+            1,
+            "Swap at N x the model's size for faces larger than it (1 = off, up to 4)",
+        ),
+        "face_detection.keep_original_mouth": (
+            bool,
+            None,
+            True,
+            "Keep the target's teeth and tongue (swap lips only)",
+        ),
+        "face_detection.mouth_retention": (
+            str,
+            lambda v: (
+                v in ("source", "full", "auto", "inner"),
+                v if v in ("source", "full", "auto", "inner") else "source",
+            ),
+            "source",
+            "Whose mouth: source (source teeth if shown), full, auto, inner (target's)",
+        ),
+        "face_detection.occluder_model": (
+            str,
+            lambda v: (v in ("xseg", "none"), v if v in ("xseg", "none") else "xseg"),
+            "xseg",
+            "Occluder model for mics/hands over the mouth (xseg or none)",
+        ),
+        "face_detection.occlusion_temporal_smoothing": (
+            float,
+            lambda v: (0.0 <= v <= 0.8, max(0.0, min(v, 0.8))),
+            0.3,
+            "Occlusion mask temporal smoothing (0 = off, up to 0.8)",
+        ),
+        "face_detection.identity_cluster_threshold": (
+            float,
+            lambda v: (0.3 <= v <= 0.7, max(0.3, min(v, 0.7))),
+            0.42,
+            "Video/GIF Detect Faces people grouping (0.3-0.7, higher = stricter)",
         ),
         "face_detection.embedding_similarity_threshold": (
             float,
@@ -188,6 +267,12 @@ class ConfigValidator:
             lambda v: (1024 <= v <= 65535, max(1024, min(v, 65535))),
             7860,
             "Server port (1024-65535)",
+        ),
+        "ui.idle_shutdown_minutes": (
+            int,
+            lambda v: (0 <= v <= 1440, max(0, min(v, 1440))),
+            30,
+            "Shut down after this many idle minutes (0 = never, max 1440)",
         ),
     }
 

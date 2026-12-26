@@ -12,6 +12,7 @@ from typing import Optional
 import cv2
 import numpy as np
 import torch
+from utils import torch_device as tdev
 
 from utils.lru_cache import LRUModelCache
 
@@ -22,8 +23,7 @@ def _cleanup_upsampler(upsampler):
     """Cleanup function for evicted upsamplers."""
     try:
         del upsampler
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        tdev.empty_cache()
     except Exception:
         pass
 
@@ -32,8 +32,7 @@ def _cleanup_face_enhancer(enhancer):
     """Cleanup function for evicted face enhancers."""
     try:
         del enhancer
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        tdev.empty_cache()
     except Exception:
         pass
 
@@ -180,6 +179,7 @@ def _get_upsampler(
         pre_pad=pre_pad,
         half=not use_fp32,
         gpu_id=gpu_id,
+        device=tdev.device(gpu_id),
     )
 
     _upsampler_cache.put(cache_key, upsampler)
@@ -206,6 +206,7 @@ def _get_face_enhancer(gpu_id: int = 0, use_fp32: bool = False):
         arch="clean",
         channel_multiplier=2,
         bg_upsampler=None,  # We'll set this separately if needed
+        device=tdev.device(gpu_id),
     )
 
     _face_enhancer_cache.put(cache_key, face_enhancer)
@@ -218,8 +219,7 @@ def clear_enhancement_cache():
     """Clear cached upsampler and face enhancer instances."""
     _upsampler_cache.clear()
     _face_enhancer_cache.clear()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
+    tdev.empty_cache()
     gc.collect()
     logger.info("Enhancement model cache cleared")
 
@@ -254,8 +254,8 @@ def enhance_image(
         Enhanced image as numpy array, or None if failed
     """
     try:
-        if clear_cache and torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        if clear_cache and tdev.is_available():
+            tdev.empty_cache()
             gc.collect()
 
         # Get upsampler

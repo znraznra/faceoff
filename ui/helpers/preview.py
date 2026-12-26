@@ -89,7 +89,6 @@ def validate_target_video_upload(target_file) -> Tuple[str, str, Any]:
 
     from utils.validation import (
         resolve_gradio_file_path,
-        validate_file_size,
         validate_media_type,
         validate_safe_path,
         validate_video_duration,
@@ -98,7 +97,6 @@ def validate_target_video_upload(target_file) -> Tuple[str, str, Any]:
     try:
         path = resolve_gradio_file_path(target_file)
         validate_safe_path(path)
-        validate_file_size(path)
         media_type = validate_media_type(path)
         if media_type != "video":
             return (

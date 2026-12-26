@@ -61,7 +61,7 @@ def verify(profile, output, report):
     import onnxruntime as ort
     import torch
     from PIL import Image
-    from utils.hardware_backend import intel_device
+    from utils.hardware_backend import intel_device, intel_device_name
     from core.model_pool import get_model_pool
     from utils.config_manager import config
 
@@ -86,12 +86,11 @@ def verify(profile, output, report):
         assert float((x * 2).sum().cpu()) == 65280.0
         torch.cuda.synchronize()
     else:
-        import openvino as ov
+        from importlib.metadata import version
 
-        core = ov.Core()
         device = intel_device()
-        report["gpu"] = core.get_property(device, "FULL_DEVICE_NAME")
-        report["openvino"] = ov.__version__
+        report["gpu"] = intel_device_name()
+        report["openvino"] = version("openvino")
         report["openvino_device"] = device
 
     os.environ["FACEOFF_ORT_PROFILE_DIR"] = str(output / "ort")
@@ -152,12 +151,12 @@ def verify(profile, output, report):
         str(input_video),
     ]
     if profile == "b580":
-        from utils.intel_video import dxgi_adapters, qsv_device_args
+        from utils.intel_video import qsv_adapters, qsv_device_args
 
-        report["dxgi_adapters"] = dxgi_adapters()
+        report["qsv_adapters"] = qsv_adapters()
         command[1:1] = qsv_device_args()
-        command[command.index("-vf") + 1] += ",format=nv12,hwupload=extra_hw_frames=16"
-        command[command.index("-pix_fmt") + 1] = "qsv"
+        command[command.index("-vf") + 1] += ",format=nv12"
+        command[command.index("-pix_fmt") + 1] = "nv12"
     proc = subprocess.run(command, capture_output=True, text=True, errors="replace")
     (output / "fixture-encode.log").write_text(proc.stderr, encoding="utf-8")
     if proc.returncode:
@@ -264,7 +263,7 @@ def verify(profile, output, report):
     report["status"] = "passed"
     report["limits"] = [
         "Short repository-fixture tests only; no long-video benchmark.",
-        "Intel enhancement/restoration intentionally unavailable.",
+        "Verification covers swap only; restoration/upscaling are tested separately.",
         "Audio stream and decode checked; no full perceptual listening claim.",
     ]
 

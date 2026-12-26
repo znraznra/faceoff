@@ -25,6 +25,9 @@ from utils.onnx_providers import (
     tensorrt_compile_guard,
 )
 
+from core.face_occlusion import apply_occlusion
+from core.hyperswap import SPECS, HyperSwapper, ensure_model, pixel_boost, swap_model
+
 logger = logging.getLogger("FaceOff")
 
 InstanceKey = Tuple[int, bool]
@@ -57,6 +60,13 @@ def _trt_warmup_images() -> List[np.ndarray]:
         images.append(frame)
     return images
 
+
+
+def _dfm_settings():
+    """DFM options that need a reload when changed (file, crop, morph, colour)."""
+    from core import dfm_swapper as dfm
+
+    return (str(dfm.dfm_path()), dfm.dfm_face_type(), dfm.dfm_morph(), dfm.dfm_color_transfer())
 
 class GPUModelInstance:
     """
@@ -91,6 +101,7 @@ class GPUModelInstance:
             self.warmup_face_detection()
 
         swapper_providers = build_swapper_providers(device_id)
+        self.swap_model_name = swap_model()
         self.swapper = self._load_swapper(model_path, swapper_providers)
 
         logger.info("GPU %d models initialized successfully", device_id)
@@ -165,6 +176,43 @@ class GPUModelInstance:
         from insightface.model_zoo import get_model
 
         sess_options = self._session_options("swapper")
+        if self.swap_model_name == "dfm":
+            from core import dfm_swapper as dfm
+
+            path = dfm.require_dfm_path()
+            session = ort.InferenceSession(
+                str(path), sess_options=sess_options, providers=providers
+            )
+            validate_session(session, "dfm")
+            self.dfm_settings = _dfm_settings()
+            swapper = dfm.DFMSwapper(
+                session, dfm.dfm_face_type(), dfm.dfm_morph(), dfm.dfm_color_transfer()
+            )
+            logger.info(
+                "Face swapper: DFM %s (%d px, %s) on %s",
+                path.name, swapper.size, swapper.face_type, session.get_providers()[0],
+            )
+            return swapper
+        if self.swap_model_name in SPECS:
+            spec = SPECS[self.swap_model_name]
+            model_file, converter_file = ensure_model(spec.name)
+            session = ort.InferenceSession(
+                str(model_file), sess_options=sess_options, providers=providers
+            )
+            validate_session(session, spec.name)
+            # The embedding converter runs once per source face: CPU is plenty.
+            converter = (
+                ort.InferenceSession(str(converter_file), providers=["CPUExecutionProvider"])
+                if converter_file
+                else None
+            )
+            boost = pixel_boost()
+            self.swap_pixel_boost = boost
+            logger.info(
+                "Face swapper: %s, pixel boost %dx (%d px) on %s",
+                spec.label, boost, spec.size * boost, session.get_providers()[0],
+            )
+            return HyperSwapper(session, spec, converter, boost)
         if config.get("runtime", "profile") in ("p600", "b580"):
             from insightface.model_zoo.inswapper import INSwapper
 
@@ -228,19 +276,28 @@ class GPUModelInstance:
     def swap_face(self, frame, target_face, source_face, paste_back: bool = True):
         with self._lock:
             select_device(self.device_id)
-            if config.get("runtime", "profile") in ("p600", "b580"):
+            hyper = getattr(self.swapper, "is_hyperswap", False) is True
+            if hyper or config.get("runtime", "profile") in ("p600", "b580"):
                 import cv2
 
                 if not paste_back:
                     raise ValueError("Portable swap_face requires paste_back=True")
                 bgr = cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
-                return cv2.cvtColor(
+                swapped = cv2.cvtColor(
                     self.swapper.get(bgr, target_face, source_face, paste_back=True),
                     cv2.COLOR_BGR2RGB,
                 )
-            return self.swapper.get(
-                frame, target_face, source_face, paste_back=paste_back
+            else:
+                swapped = self.swapper.get(
+                    frame, target_face, source_face, paste_back=paste_back
+                )
+        if paste_back and isinstance(swapped, np.ndarray):
+            swapped = apply_occlusion(
+                frame, swapped, [target_face], self.device_id,
+                source_face=self._teeth_source(source_face),
+                mouth_from_swap=self._renders_source_mouth(),
             )
+        return swapped
 
     def run_swapper_batch(
         self,
@@ -334,7 +391,10 @@ class GPUModelInstance:
                 return frame_gpu
             return image.copy()
 
-        if config.get("runtime", "profile") in ("p600", "b580"):
+        if getattr(self.swapper, "is_hyperswap", False) is True or config.get(
+            "runtime", "profile"
+        ) in ("p600", "b580"):
+            # HyperSwap has no inswapper batch internals (emap, 128 px blobs).
             # Small, provider-independent inference calls bound VRAM and preserve
             # InsightFace's canonical BGR crop/paste implementation on both cards.
             swapped = image.copy()
@@ -389,6 +449,9 @@ class GPUModelInstance:
             return swapped
 
         if gpu_paste:
+            # CUDA zero-copy paste keeps frames on the GPU; the occlusion mask
+            # (host-side) is not applied on this path. Disable gpu.paste_on_gpu
+            # to use it.
             from core.face_paste_gpu import paste_swapped_face_gpu
 
             swapped_gpu = frame_gpu
@@ -419,13 +482,37 @@ class GPUModelInstance:
             img_fake = pred[i].transpose((1, 2, 0))
             bgr_fake = np.clip(255 * img_fake, 0, 255).astype(np.uint8)[:, :, ::-1]
             swapped = paste_swapped_face(swapped, bgr_fake, aimg, M)
-        return swapped
+        return apply_occlusion(
+            ensure_rgb_image(image),
+            swapped,
+            target_faces,
+            self.device_id,
+            source_face=self._teeth_source(source_face),
+            mouth_from_swap=self._renders_source_mouth(),
+        )
+
+    def _teeth_source(self, source_face):
+        """The source face for the teeth transplant; a DFM model already
+        renders the trained person's own teeth, so none is needed there."""
+        return None if getattr(self.swapper, "is_dfm", False) is True else source_face
+
+    def _renders_source_mouth(self) -> bool:
+        return getattr(self.swapper, "is_dfm", False) is True
 
     def models_ready(self) -> bool:
         """True when detection and swap models are loaded on this GPU."""
         return (
             getattr(self, "face_app", None) is not None
             and getattr(self, "swapper", None) is not None
+            # A changed swap_model setting reloads the swapper for the next job.
+            and getattr(self, "swap_model_name", None) == swap_model()
+            and getattr(self, "swap_pixel_boost", 1) == (
+                pixel_boost() if self.swap_model_name in SPECS else 1
+            )
+            and (
+                self.swap_model_name != "dfm"
+                or getattr(self, "dfm_settings", None) == _dfm_settings()
+            )
         )
 
     def cleanup(self):

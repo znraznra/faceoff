@@ -13,6 +13,7 @@ from typing import List, Optional
 import cv2
 import numpy as np
 import torch
+from utils import torch_device as tdev
 
 from utils.lru_cache import LRUModelCache
 
@@ -171,9 +172,7 @@ class CodeFormerRestorer:
                     "pip install codeformer-pytorch or clone from https://github.com/sczhou/CodeFormer"
                 )
 
-            self._device = torch.device(
-                f"cuda:{self.device_id}" if torch.cuda.is_available() else "cpu"
-            )
+            self._device = tdev.device(self.device_id)
 
             # Download model if needed
             model_path = _download_model(
@@ -348,8 +347,7 @@ class CodeFormerRestorer:
         self._face_helper = None
         self._initialized = False
 
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        tdev.empty_cache()
 
         gc.collect()
         logger.info("CodeFormer resources released")
@@ -358,8 +356,7 @@ class CodeFormerRestorer:
 def clear_codeformer_cache() -> None:
     """Clear the CodeFormer model cache."""
     _codeformer_cache.clear()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
+    tdev.empty_cache()
     gc.collect()
     logger.info("CodeFormer cache cleared")
 

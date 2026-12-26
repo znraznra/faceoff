@@ -4,7 +4,8 @@ Helper functions for managing face index mappings.
 """
 
 import logging
-from typing import Any, Callable, Tuple
+from collections.abc import Callable
+from typing import Any
 
 import gradio as gr
 
@@ -29,7 +30,7 @@ def pick_target_and_map(
     evt: gr.SelectData,
     source_choice: Any,
     current_mappings_text: str,
-    add_fn: Callable[[int, int, str], Tuple[Any, Any]],
+    add_fn: Callable[[int, int, str], tuple[Any, Any]],
     target_prefix: str,
 ):
     """Click a target face to choose it AND create the mapping at once."""
@@ -50,7 +51,7 @@ def auto_map_single_pair(
     src_gallery: Any,
     tgt_gallery: Any,
     current_mappings_text: str,
-    add_fn: Callable[[int, int, str], Tuple[Any, Any]],
+    add_fn: Callable[[int, int, str], tuple[Any, Any]],
 ):
     """After detection, auto-map when exactly one face is on each side."""
     try:
@@ -64,7 +65,7 @@ def auto_map_single_pair(
 
 def add_face_mapping(
     source_idx: str, target_idx: str, current_mappings_text: str, face_mapping_manager
-) -> Tuple[str, str]:
+) -> tuple[str, str]:
     """
     Add a face mapping.
 
@@ -97,7 +98,7 @@ def add_face_mapping(
     return status, mappings_text
 
 
-def clear_face_mappings(face_mapping_manager) -> Tuple[str, str]:
+def clear_face_mappings(face_mapping_manager) -> tuple[str, str]:
     """
     Clear all face mappings.
 
@@ -109,3 +110,30 @@ def clear_face_mappings(face_mapping_manager) -> Tuple[str, str]:
     """
     face_mapping_manager.clear()
     return "Mappings cleared", "No mappings"
+
+
+def source_select_handler(prefix: str):
+    """Gallery ``.select`` handler for a source face thumbnail.
+
+    Gradio only injects the click event into a parameter annotated with
+    ``gr.SelectData``; a bare lambda gets no event and Gradio warns
+    "Expected 1 arguments". Return a properly annotated function instead.
+    """
+
+    def handler(evt: gr.SelectData):
+        return select_mapping_index(evt, prefix)
+
+    return handler
+
+
+def target_select_handler(
+    add_fn: Callable[[int, int, str], tuple[Any, Any]], target_prefix: str
+):
+    """Gallery ``.select`` handler that picks a target face and maps it."""
+
+    def handler(evt: gr.SelectData, source_choice: Any, current_mappings_text: str):
+        return pick_target_and_map(
+            evt, source_choice, current_mappings_text, add_fn, target_prefix
+        )
+
+    return handler

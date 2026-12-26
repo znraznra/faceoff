@@ -128,6 +128,31 @@ def extract_face_thumbnails(
     return face_thumbnails
 
 
+def source_face_gallery(
+    processor, source_img, extra_sources, face_confidence: float
+) -> List[Tuple[Image.Image, str]]:
+    """
+    Source face thumbnails from the main source image plus any extra ones,
+    numbered in the same order the swap uses (see processing.source_faces).
+    """
+    from processing.source_faces import detect_source_face_groups, source_image_list
+    from ui.helpers.source_images import load_extra_source_images
+
+    extras = load_extra_source_images(extra_sources)
+    images = source_image_list(_pil_to_rgb_array(source_img), extras)
+    groups = detect_source_face_groups(processor.get_faces, images, face_confidence)
+    gallery: List[Tuple[Image.Image, str]] = []
+    for image_idx, (image, faces) in enumerate(groups):
+        for face in faces:
+            idx = len(gallery)
+            thumb = extract_face_thumbnails(image, [face], with_index=False)[0]
+            where = "main image" if image_idx == 0 else f"extra image {image_idx}"
+            gallery.append(
+                (add_index_overlay(thumb, idx), f"Source Face {idx} · {where}")
+            )
+    return gallery
+
+
 def detect_faces_simple(pil_image: Image.Image, confidence: float = 0.5) -> str:
     """
     Simple face detection for UI preview (just returns status text).
@@ -156,7 +181,10 @@ def detect_faces_simple(pil_image: Image.Image, confidence: float = 0.5) -> str:
 
 
 def detect_faces_for_mapping(
-    source_img: Image.Image, target_img: Image.Image, face_confidence: float
+    source_img: Image.Image,
+    target_img: Image.Image,
+    face_confidence: float,
+    extra_sources=None,
 ) -> Tuple[List[Image.Image], List[Image.Image], str, dict, dict, dict, dict]:
     """
     Detect faces in both images for mapping UI.
@@ -184,13 +212,10 @@ def detect_faces_for_mapping(
     processor = _get_ui_processor()
 
     try:
-        src_rgb = _pil_to_rgb_array(source_img)
         tgt_rgb = _pil_to_rgb_array(target_img)
-
-        src_faces_raw = processor.get_faces(src_rgb)
-        src_faces_raw = filter_faces_by_confidence(src_faces_raw, face_confidence)
-        src_faces_raw = sort_faces_by_position(src_faces_raw)
-        src_faces = extract_face_thumbnails(src_rgb, src_faces_raw, with_index=True)
+        src_faces = source_face_gallery(
+            processor, source_img, extra_sources, face_confidence
+        )
 
         tgt_faces_raw = processor.get_faces(tgt_rgb)
         tgt_faces_raw = filter_faces_by_confidence(tgt_faces_raw, face_confidence)
@@ -335,23 +360,38 @@ def scan_video_identities(
 
 
 def detect_faces_video(
-    source_img, target_file, face_confidence, progress=gr.Progress()
+    source_img,
+    target_file,
+    face_confidence,
+    extra_sources=None,
+    progress=gr.Progress(),
 ):
     """Video tab "Detect Faces": scan the whole video, one entry per person."""
     return _detect_faces_whole_clip(
-        "video", source_img, target_file, face_confidence, progress
+        "video", source_img, target_file, face_confidence, progress, extra_sources
     )
 
 
-def detect_faces_gif(source_img, target_file, face_confidence, progress=gr.Progress()):
+def detect_faces_gif(
+    source_img,
+    target_file,
+    face_confidence,
+    extra_sources=None,
+    progress=gr.Progress(),
+):
     """GIF tab "Detect Faces": scan every part of the GIF, one entry per person."""
     return _detect_faces_whole_clip(
-        "gif", source_img, target_file, face_confidence, progress
+        "gif", source_img, target_file, face_confidence, progress, extra_sources
     )
 
 
 def _detect_faces_whole_clip(
-    media_kind: str, source_img, target_file, face_confidence, progress=None
+    media_kind: str,
+    source_img,
+    target_file,
+    face_confidence,
+    progress=None,
+    extra_sources=None,
 ):
     """
     Scan the WHOLE target clip (video or GIF), one gallery entry per person.
@@ -385,16 +425,17 @@ def _detect_faces_whole_clip(
 
     try:
         processor = _get_ui_processor()
-        src_rgb = _pil_to_rgb_array(source_img)
-        src_faces_raw = processor.get_faces(src_rgb)
-        src_faces_raw = filter_faces_by_confidence(src_faces_raw, face_confidence)
-        src_faces_raw = sort_faces_by_position(src_faces_raw)
-        src_faces = extract_face_thumbnails(src_rgb, src_faces_raw, with_index=True)
+        src_faces = source_face_gallery(
+            processor, source_img, extra_sources, face_confidence
+        )
+
+        from utils.server_lifecycle import busy
 
         target_path = resolve_gradio_file_path(target_file)
-        identities, scanned = scan_video_identities(
-            target_path, face_confidence, progress=progress, processor=processor
-        )
+        with busy():  # long clips: idle auto-shutdown must wait
+            identities, scanned = scan_video_identities(
+                target_path, face_confidence, progress=progress, processor=processor
+            )
 
         if not src_faces or not identities:
             return _fail(

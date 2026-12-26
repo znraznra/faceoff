@@ -110,15 +110,20 @@ def _detect_source_faces(
     source_image: np.ndarray,
     face_confidence: float,
     device_ids: List[int],
+    extra_source_images: Optional[List[np.ndarray]] = None,
 ) -> list:
+    from processing.source_faces import detect_source_faces, source_image_list
+
     if len(device_ids) > 1:
-        pool = get_model_pool()
-        primary = pool.get_instances(device_ids)[0]
-        src = primary.get_faces(np.array(source_image))
+        get_faces = get_model_pool().get_instances(device_ids)[0].get_faces
     else:
-        src = processor.get_faces(np.array(source_image))
-    src = filter_faces_by_confidence(src, face_confidence)
-    return sort_faces_by_position(src)
+        get_faces = processor.get_faces
+    return detect_source_faces(
+        get_faces,
+        source_image_list(source_image, extra_source_images),
+        face_confidence,
+        device_ids[0] if device_ids else 0,
+    )
 
 
 def _effective_chunk_size(
@@ -305,6 +310,7 @@ def process_streaming(
     device_ids: Optional[List[int]] = None,
     face_mappings: Optional[List[Tuple[int, int]]] = None,
     target_identities: Optional[List[np.ndarray]] = None,
+    extra_source_images: Optional[List[np.ndarray]] = None,
     enhance: bool = False,
     tile_size: int = 256,
     outscale: int = 4,
@@ -372,7 +378,7 @@ def process_streaming(
     progress.set_stage("🔍 Face Detection")
     progress.log("📸 Detecting faces in source image...")
     src_faces = _detect_source_faces(
-        processor, source_image, face_confidence, device_ids
+        processor, source_image, face_confidence, device_ids, extra_source_images
     )
     progress.log(f"✅ Found {len(src_faces)} source face(s)")
     _stage(0.1, f"Detection complete — swapping {ctx.media_type}…")

@@ -7,7 +7,7 @@ import subprocess
 from typing import List, Optional
 
 import torch
-from utils.hardware_backend import uses_cuda, intel_device
+from utils.hardware_backend import uses_cuda, intel_device, intel_device_name
 
 logger = logging.getLogger("FaceOff")
 
@@ -107,12 +107,8 @@ class GPUManager:
     def get_available_gpus() -> List[str]:
         """Get list of available GPU options for dropdown."""
         if not uses_cuda():
-            import openvino as ov
-
             device = intel_device()
-            return [
-                f"GPU 0: {ov.Core().get_property(device, 'FULL_DEVICE_NAME')} (OpenVINO {device})"
-            ]
+            return [f"GPU 0: {intel_device_name()} (OpenVINO {device})"]
         if not GPUManager.is_available():
             return ["CPU Only"]
 

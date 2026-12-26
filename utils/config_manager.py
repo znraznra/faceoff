@@ -177,10 +177,6 @@ class Config:
         return self.get("limits", "max_file_size_mb", default=500)
 
     @property
-    def max_video_duration_sec(self) -> int:
-        return self.get("limits", "max_video_duration_sec", default=300)
-
-    @property
     def max_image_pixels(self) -> int:
         return self.get("limits", "max_image_pixels", default=16777216)
 

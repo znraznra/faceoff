@@ -5,6 +5,8 @@ runtime:
   profile: b580
   openvino_device: GPU
   device_name_contains: B580
+  torch_device: xpu # Restoration/upscaling (PyTorch) run on the B580 via XPU.
+  openvino_precision: FP32 # Default FP16 faults the B580 GPU plugin on w600k_r50.
 gpu:
   batch_size: 1
   max_batch_size: 1

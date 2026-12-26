@@ -1,7 +1,6 @@
 """Gallery tab component for viewing processed media."""
 
 import logging
-import os
 from pathlib import Path
 
 import gradio as gr
@@ -27,7 +26,7 @@ _MEDIA_TYPE_MAP = {"Images": "image", "GIFs": "gif", "Videos": "video"}
 def create_gallery_tab():
     """Create the gallery tab for viewing processed results."""
 
-    with gr.Tab("📁 Gallery"):
+    with gr.Tab("📁 Gallery") as gallery_tab:
         gr.Markdown("## Results Gallery")
         gr.Markdown("View all your processed images, GIFs, and videos.")
 
@@ -58,7 +57,8 @@ def create_gallery_tab():
             clear_armed = gr.State("")
 
         # File count display
-        file_count_text = gr.Markdown(value=_get_count_text())
+        # Callable: re-counted on every page load, not frozen at server start.
+        file_count_text = gr.Markdown(value=_get_count_text)
 
         # Gallery display - optimized for performance
         gallery = gr.Gallery(
@@ -106,6 +106,7 @@ def create_gallery_tab():
         """)
 
     return {
+        "tab": gallery_tab,
         "media_type_radio": media_type_radio,
         "limit_selector": limit_selector,
         "refresh_btn": refresh_btn,
@@ -177,10 +178,10 @@ def update_gallery(media_type: str, limit: str = "24", force_refresh: bool = Fal
     count_text = _get_count_text()
     if not files:
         count_text += (
-            f"\n\n_No {media_type.lower()} yet — run a swap and it will show up here_"
+            f"\n\nNo {media_type.lower()} yet — run a swap and it will show up here"
         )
     elif len(files) >= max_files:
-        count_text += f"\n\n_Showing {max_files} most recent {media_type.lower()}_"
+        count_text += f"\n\nShowing {max_files} most recent {media_type.lower()}"
 
     return gr.update(value=files, selected_index=None), gr.update(value=count_text)
 
@@ -361,6 +362,20 @@ def clear_all_media(media_type_display: str, limit: str = "24", armed_for: str =
 
 def wire_gallery_tab(gallery_components):
     """Bind all Gallery tab events (moved out of ui/app.py)."""
+    # Reload from disk whenever the tab is opened, so new results and
+    # deletions show without pressing Refresh.
+    gallery_components["tab"].select(
+        fn=refresh_gallery,
+        inputs=[
+            gallery_components["media_type_radio"],
+            gallery_components["limit_selector"],
+        ],
+        outputs=[
+            gallery_components["gallery"],
+            gallery_components["file_count_text"],
+        ],
+    )
+
     # Update gallery when media type changes
     gallery_components["media_type_radio"].change(
         fn=update_gallery,

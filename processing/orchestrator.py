@@ -40,6 +40,9 @@ class ProcessOptions:
     # One recognition embedding per person from the whole-video scan; when
     # set, mapping target indices refer to these people (video and GIF).
     target_identities: Optional[List[np.ndarray]] = None
+    # More source images for multi-face swap; their faces are numbered after
+    # the main source image's faces, in upload order.
+    extra_source_images: Optional[List[np.ndarray]] = None
     model_name: str = "RealESRGAN_x4plus"
     denoise_strength: float = 0.5
     use_fp32: bool = False
@@ -110,6 +113,9 @@ def process_media(
     from utils.hardware_backend import validate_features
 
     validate_features(opts.enhance, opts.restore_faces)
+    from core.face_occlusion import start_occlusion_job
+
+    start_occlusion_job()  # fresh per-job temporal mask state
     output_path = Path(opts.output_dir)
     output_path.mkdir(exist_ok=True)
 
@@ -204,7 +210,7 @@ def process_media(
                 opts.enhancement_model,
                 opts.restoration_model,
                 stage_cb=stage_cb,
-                target_identities=opts.target_identities,
+                extra_source_images=opts.extra_source_images,
             )
         elif opts.media_type == "video":
             result_path, video_path = process_video(
@@ -228,6 +234,7 @@ def process_media(
                 restoration_model=opts.restoration_model,
                 stage_cb=stage_cb,
                 target_identities=opts.target_identities,
+                extra_source_images=opts.extra_source_images,
             )
         elif opts.media_type == "gif":
             result_path, video_path = process_gif(
@@ -250,6 +257,8 @@ def process_media(
                 enhancement_model=opts.enhancement_model,
                 restoration_model=opts.restoration_model,
                 stage_cb=stage_cb,
+                target_identities=opts.target_identities,
+                extra_source_images=opts.extra_source_images,
             )
         else:
             raise ValueError(f"Unsupported media type: {opts.media_type}")

@@ -55,9 +55,10 @@ class _FfmpegStderrDrain:
                 if not chunk:
                     break
                 with self._lock:
-                    if len(self._buf) < self._max_bytes:
-                        room = self._max_bytes - len(self._buf)
-                        self._buf.extend(chunk[:room])
+                    # Keep the newest output: the error that matters is last.
+                    self._buf.extend(chunk)
+                    if len(self._buf) > self._max_bytes:
+                        del self._buf[: len(self._buf) - self._max_bytes]
         finally:
             try:
                 stderr.close()
@@ -440,13 +441,15 @@ class StreamingVideoWriter:
             from utils.intel_video import qsv_device_args
 
             cmd[1:1] = qsv_device_args()
-            pix_fmt = "qsv"
+            # Hand h264_qsv system-memory NV12 frames: an explicit hwupload
+            # leaks surfaces on Linux and dies after ~250 frames.
+            pix_fmt = "nv12"
         if audio_path:
             cmd.extend(
                 ["-i", str(audio_path), "-map", "0:v:0", "-map", "1:a:0", "-shortest"]
             )
         if video_codec == "h264_qsv" and config.get("runtime", "profile") == "b580":
-            cmd.extend(["-vf", "format=nv12,hwupload=extra_hw_frames=16"])
+            cmd.extend(["-vf", "format=nv12"])
         if video_codec == "h264_nvenc":
             cmd.extend(["-c:v", "h264_nvenc", "-preset", "p4"])
             if config.get("runtime", "profile") == "p600":
@@ -492,6 +495,38 @@ class StreamingVideoWriter:
             video_codec,
         )
 
+    def _write(self, view: memoryview) -> None:
+        """Write raw bytes; if FFmpeg has quit, raise with its own error text."""
+        offset = 0
+        try:
+            while offset < len(view):
+                written = self._proc.stdin.write(view[offset:])
+                if written == 0:
+                    raise BrokenPipeError("FFmpeg encode stdin closed unexpectedly")
+                offset += written
+        except (BrokenPipeError, ValueError, OSError) as exc:
+            raise RuntimeError(self._encoder_failure(exc)) from exc
+
+    def _encoder_failure(self, exc: BaseException) -> str:
+        try:
+            self._proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        self._stderr_drain.join(timeout=2.0)
+        lines = [ln for ln in self._stderr_drain.get_text().splitlines() if ln.strip()]
+        detail = " | ".join(lines[-4:]) or str(exc)
+        logger.error(
+            "FFmpeg encoder (%s) stopped after %d frames (rc=%s): %s",
+            self.video_codec,
+            self.frames_written,
+            self._proc.returncode,
+            detail,
+        )
+        return (
+            f"Video encoder ({self.video_codec}) stopped after "
+            f"{self.frames_written} frames: {detail}"
+        )
+
     def write_frames_pinned(self, contiguous: np.ndarray, frame_count: int) -> None:
         """Write a contiguous pinned HWC batch (N,H,W,3) with one syscall per chunk."""
         if self._proc.stdin is None:
@@ -502,12 +537,7 @@ class StreamingVideoWriter:
             raise ValueError(
                 f"Pinned batch too small: {len(view)} bytes, need {expected}"
             )
-        offset = 0
-        while offset < expected:
-            written = self._proc.stdin.write(view[offset:expected])
-            if written == 0:
-                raise BrokenPipeError("FFmpeg encode stdin closed unexpectedly")
-            offset += written
+        self._write(view[:expected])
         self.frames_written += frame_count
         self._proc.stdin.flush()
 
@@ -526,13 +556,7 @@ class StreamingVideoWriter:
                 arr = arr[:, :, :3]
             if not arr.flags["C_CONTIGUOUS"]:
                 arr = np.ascontiguousarray(arr)
-            view = memoryview(arr)
-            offset = 0
-            while offset < len(view):
-                written = self._proc.stdin.write(view[offset:])
-                if written == 0:
-                    raise BrokenPipeError("FFmpeg encode stdin closed unexpectedly")
-                offset += written
+            self._write(memoryview(arr))
             self.frames_written += 1
         if self._proc.stdin:
             self._proc.stdin.flush()

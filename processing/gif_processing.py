@@ -51,6 +51,7 @@ def process_gif(
     *,
     stage_cb: Optional[Callable[[float, str], None]] = None,
     target_identities: Optional[List[np.ndarray]] = None,
+    extra_source_images: Optional[List[np.ndarray]] = None,
 ) -> Tuple[None, Optional[str]]:
     """Process GIF files with face swapping via the streaming pipeline."""
     if not device_ids:
@@ -74,6 +75,7 @@ def process_gif(
         device_ids=device_ids,
         face_mappings=face_mappings,
         target_identities=target_identities,
+        extra_source_images=extra_source_images,
         enhance=enhance,
         tile_size=tile_size,
         outscale=outscale,

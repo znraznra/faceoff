@@ -41,12 +41,27 @@ class RestorationSession:
                 bgr, weight=w
             )
 
+    def _landmarks(self) -> list:
+        """5-point landmarks of the faces the restorer just pasted."""
+        restorer = self._restorer
+        helper = getattr(restorer, "_face_helper", None)  # CodeFormer
+        if helper is None:  # GFPGAN: FaceRestorer -> GFPGANer.face_helper
+            helper = getattr(getattr(restorer, "_restorer", None), "face_helper", None)
+        return list(getattr(helper, "all_landmarks_5", None) or [])
+
     def restore_rgb_frames(self, frames: List[np.ndarray]) -> List[np.ndarray]:
+        from core.face_occlusion import reapply_occlusion
+
         restored = []
         for frame in frames:
             bgr = cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
             out_bgr = self._fn(bgr, self.restoration_weight)
-            restored.append(cv2.cvtColor(out_bgr, cv2.COLOR_BGR2RGB))
+            out = cv2.cvtColor(out_bgr, cv2.COLOR_BGR2RGB)
+            # Restorers repaint the whole face, mouth and food included; keep
+            # their output only where the swap itself was kept.
+            restored.append(
+                reapply_occlusion(frame, out, self._landmarks(), self.gpu_id)
+            )
         return restored
 
     def restore_rgb_frame(self, frame: np.ndarray) -> np.ndarray:

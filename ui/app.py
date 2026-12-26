@@ -29,6 +29,7 @@ from ui.components.gif_tab import create_gif_tab, wire_gif_tab
 from ui.components.image_tab import create_image_tab, wire_image_tab
 from ui.components.models_tab import create_models_tab
 from ui.components.settings_tab import create_settings_tab, wire_settings_tab
+from ui.components.shutdown_controls import create_shutdown_controls
 from ui.components.terminal_tab import create_terminal_tab
 from ui.components.video_tab import create_video_tab, wire_video_tab
 from ui.faceoff_theme import get_theme
@@ -97,6 +98,9 @@ def create_app():
 
             # Full-options config editor
             settings_components = create_settings_tab()
+
+        # Stop the server from the UI (also frees GPU memory)
+        create_shutdown_controls()
 
         # Preset Management Section (at bottom, collapsible)
         gr.Markdown("---")

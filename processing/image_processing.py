@@ -60,6 +60,7 @@ def process_image(
     restoration_model: str = "GFPGAN",
     *,
     stage_cb: Optional[Callable[[float, str], None]] = None,
+    extra_source_images: Optional[List[np.ndarray]] = None,
 ) -> Tuple[Optional[str], None]:
     from utils.hardware_backend import validate_features
 
@@ -87,11 +88,16 @@ def process_image(
     progress.set_stage("🔍 Face Detection")
     progress.log("📸 Detecting faces in source and target images...")
 
-    src_faces = processor.get_faces(source_array)
+    from processing.source_faces import detect_source_faces, source_image_list
+
+    src_faces = detect_source_faces(
+        processor.get_faces,
+        source_image_list(source_array, extra_source_images),
+        face_confidence,
+        gpu_id,
+    )
     dst_faces = processor.get_faces(dest_array)
-    src_faces = filter_faces_by_confidence(src_faces, face_confidence)
     dst_faces = filter_faces_by_confidence(dst_faces, face_confidence)
-    src_faces = sort_faces_by_position(src_faces)
     dst_faces = sort_faces_by_position(dst_faces)
 
     progress.log(

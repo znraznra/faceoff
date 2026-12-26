@@ -1,5 +1,5 @@
 -r portable-common.txt
 onnxruntime-openvino==1.23.0
 openvino==2025.3.0
-# Use a CPU Torch wheel for the current swap-only Intel path; ONNX models run on
-# the B580 through OpenVINO. XPU restoration/enhancement is not yet validated.
+# ONNX face models run on the B580 through OpenVINO. Torch comes from the XPU
+# index (setup-hardware.*) so restoration/upscaling also run on the B580.

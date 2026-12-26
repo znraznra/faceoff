@@ -14,7 +14,6 @@ from utils.config_manager import (
 
 # File size and resource limits (from config)
 MAX_FILE_SIZE_MB = config.max_file_size_mb
-MAX_VIDEO_DURATION_SEC = config.max_video_duration_sec
 MAX_IMAGE_PIXELS = config.max_image_pixels
 MAX_GIF_FRAMES = config.max_gif_frames
 

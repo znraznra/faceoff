@@ -14,7 +14,7 @@ from typing import Dict, List, Optional, Tuple
 import torch
 
 from utils.config_manager import config
-from utils.hardware_backend import uses_cuda
+from utils import torch_device as tdev
 
 logger = logging.getLogger("FaceOff")
 
@@ -34,7 +34,7 @@ _MEMORY_ERROR_MARKERS = (
 
 def is_memory_error(error: BaseException) -> bool:
     """True for PyTorch, ONNX Runtime BFC arena, and other VRAM allocation failures."""
-    if isinstance(error, (torch.cuda.OutOfMemoryError, MemoryError)):
+    if isinstance(error, (*tdev.OOM_ERRORS, MemoryError)):
         return True
     message = str(error).lower()
     if any(marker in message for marker in _MEMORY_ERROR_MARKERS):
@@ -46,10 +46,10 @@ def is_memory_error(error: BaseException) -> bool:
 def clear_cuda_caches(
     device_ids: Optional[List[int]] = None, *, force: bool = True
 ) -> None:
-    """Clear CUDA allocator caches on one or more GPUs."""
-    if not uses_cuda() or not torch.cuda.is_available():
+    """Clear PyTorch allocator caches (CUDA or XPU) on one or more GPUs."""
+    if not tdev.is_available():
         return
-    targets = device_ids if device_ids else list(range(torch.cuda.device_count()))
+    targets = device_ids if device_ids else list(range(tdev.device_count()))
     for device_id in targets:
         MemoryManager(device_id).clear_cache(force=force)
 
@@ -82,7 +82,7 @@ class MemoryManager:
             cache_stats: Whether to cache memory stats for performance
         """
         self.device_id = device_id
-        self.device = torch.device(f"cuda:{device_id}" if uses_cuda() else "cpu")
+        self.device = tdev.device(device_id)
         self.auto_clear = config.auto_clear_cache
         self.clear_threshold_mb = config.clear_cache_threshold_mb
         self.reduce_batch_on_oom = config.reduce_batch_on_oom
@@ -107,7 +107,7 @@ class MemoryManager:
         Returns:
             Dict with memory stats in MB
         """
-        if not uses_cuda() or not torch.cuda.is_available():
+        if not tdev.is_available():
             return {
                 "allocated_mb": 0,
                 "reserved_mb": 0,
@@ -123,14 +123,14 @@ class MemoryManager:
                 return cached.stats
 
         # Fetch fresh stats
-        allocated = torch.cuda.memory_allocated(self.device) / 1024 / 1024
-        reserved = torch.cuda.memory_reserved(self.device) / 1024 / 1024
-        total = torch.cuda.get_device_properties(self.device).total_memory / 1024 / 1024
+        allocated = tdev.memory_allocated(self.device) / 1024 / 1024
+        reserved = tdev.memory_reserved(self.device) / 1024 / 1024
+        total = tdev.total_memory(self.device) / 1024 / 1024
         free = total - allocated
         if config.get("runtime", "profile"):
             # ORT owns allocations outside Torch's allocator. Include those and
             # desktop/other-process use when sizing a low-VRAM streaming chunk.
-            free_bytes, total_bytes = torch.cuda.mem_get_info(self.device)
+            free_bytes, total_bytes = tdev.mem_get_info(self.device)
             free, total = free_bytes / 1024**2, total_bytes / 1024**2
         utilization = (allocated / total * 100) if total > 0 else 0
 
@@ -182,14 +182,14 @@ class MemoryManager:
         Args:
             force: Force cache clear even if threshold not exceeded
         """
-        if not uses_cuda() or not torch.cuda.is_available():
+        if not tdev.is_available():
             return
 
         stats_before = self.get_memory_stats(use_cache=False)
 
         if force or self.should_clear_cache():
-            torch.cuda.empty_cache()
-            torch.cuda.synchronize(self.device)
+            tdev.empty_cache()
+            tdev.synchronize(self.device)
 
             # Invalidate cache after clearing
             self.invalidate_cache()
@@ -350,13 +350,13 @@ def refresh_gpu_memory(
     ids = device_ids if device_ids is not None else [device_id]
     stats: Dict[int, Dict[str, float]] = {}
 
-    if not uses_cuda() or not torch.cuda.is_available():
+    if not tdev.is_available():
         return stats
 
     for did in ids:
-        with torch.cuda.device(did):
-            torch.cuda.empty_cache()
-            torch.cuda.synchronize()
+        with tdev.device_context(did):
+            tdev.empty_cache()
+            tdev.synchronize()
         manager = MemoryManager(did)
         manager.invalidate_cache()
         if force:
@@ -372,7 +372,7 @@ def select_enhancement_gpu(
 ) -> int:
     """Pick the GPU with the most free VRAM for enhancement."""
     ids = candidates if candidates else [preferred]
-    if not uses_cuda() or not torch.cuda.is_available() or not ids:
+    if not tdev.is_available() or not ids:
         return preferred
 
     best_id = ids[0]

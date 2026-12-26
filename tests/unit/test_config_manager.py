@@ -158,7 +158,6 @@ class TestConfigProperties:
         config = Config()
 
         assert config.max_file_size_mb == 100
-        assert config.max_video_duration_sec == 60
         assert config.max_image_pixels == 4194304
         assert config.max_gif_frames == 100
 

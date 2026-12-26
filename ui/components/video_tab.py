@@ -21,25 +21,19 @@ from ui.helpers.controls import (
 )
 from ui.helpers.face_detection import detect_faces_simple, detect_faces_video
 from ui.helpers.face_mapping import (
-    add_face_mapping,
     auto_map_single_pair,
-    clear_face_mappings,
-    pick_target_and_map,
-    select_mapping_index,
+    source_select_handler,
+    target_select_handler,
 )
 from ui.helpers.gpu_utils import get_gpu_options
 from ui.helpers.preview import validate_target_video_upload
 from utils.constants import (
-    DEFAULT_HAT_MODEL,
     DEFAULT_MODEL,
     DEFAULT_OUTSCALE,
     DEFAULT_PRE_PAD,
-    DEFAULT_SWINIR_MODEL,
     DEFAULT_TILE_SIZE,
     DEFAULT_USE_FP32,
-    HAT_MODEL_OPTIONS,
     MODEL_OPTIONS,
-    SWINIR_MODEL_OPTIONS,
 )
 
 
@@ -50,6 +44,12 @@ def create_video_tab():
         with gr.Row():
             with gr.Column():
                 source_vid = gr.Image(type="pil", label="Source Image")
+                extra_sources_vid = gr.File(
+                    label="More Source Images (optional, for multi-face swap)",
+                    file_count="multiple",
+                    file_types=["image"],
+                    height=120,
+                )
                 face_info_vid = gr.Textbox(
                     label="Face Detection Info", lines=4, interactive=False
                 )
@@ -94,7 +94,8 @@ def create_video_tab():
         with gr.Accordion("🎭 Face Mapping (Multi-Face Swap)", open=False):
             gr.Markdown("""
             **Instructions:**
-            1. Upload source image and target video
+            1. Upload a source image and the target; if the faces you want are in
+               different photos, add them under "More Source Images"
             2. Click "Detect Faces": the whole video is scanned and every
                different person gets one thumbnail, even if they only show up later
             3. Click a source face, then click the target person it should replace
@@ -251,6 +252,7 @@ def create_video_tab():
     # Return all components needed for event binding
     return {
         "source_vid": source_vid,
+        "extra_sources_vid": extra_sources_vid,
         "target_vid": target_vid,
         "target_vid_preview": target_vid_preview,
         "result_vid": result_vid,
@@ -367,6 +369,7 @@ def wire_video_tab(vid_components, gallery_components):
             vid_components["source_vid"],
             vid_components["target_vid"],
             vid_components["face_confidence_video"],
+            vid_components["extra_sources_vid"],
         ],
         outputs=[
             vid_components["source_faces_gallery_vid"],
@@ -415,13 +418,11 @@ def wire_video_tab(vid_components, gallery_components):
 
     # Click a thumbnail to choose it; clicking a target maps immediately.
     vid_components["source_faces_gallery_vid"].select(
-        lambda evt: select_mapping_index(evt, "Source Face"),
+        source_select_handler("Source Face"),
         outputs=[vid_components["mapping_source_idx_vid"]],
     )
     vid_components["target_faces_gallery_vid"].select(
-        lambda evt, src, cur: pick_target_and_map(
-            evt, src, cur, add_face_mapping_video, "Target Face"
-        ),
+        target_select_handler(add_face_mapping_video, "Target Face"),
         inputs=[
             vid_components["mapping_source_idx_vid"],
             vid_components["current_mappings_vid"],
@@ -435,6 +436,14 @@ def wire_video_tab(vid_components, gallery_components):
 
     # A new source invalidates index-based mappings too.
     vid_components["source_vid"].change(
+        clear_face_mappings_video,
+        outputs=[
+            vid_components["face_mapping_status_vid"],
+            vid_components["current_mappings_vid"],
+        ],
+    )
+    # Extra source images shift source face numbers: old mappings are stale.
+    vid_components["extra_sources_vid"].change(
         clear_face_mappings_video,
         outputs=[
             vid_components["face_mapping_status_vid"],
@@ -462,6 +471,7 @@ def wire_video_tab(vid_components, gallery_components):
             vid_components["tensorrt_fp16_checkbox_vid"],
             vid_components["enhancement_model_selector_vid"],
             vid_components["restoration_model_selector_vid"],
+            vid_components["extra_sources_vid"],
         ],
         outputs=[
             vid_components["result_vid"],

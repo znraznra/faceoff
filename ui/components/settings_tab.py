@@ -9,7 +9,7 @@ model-catalog tables are system configuration and render read-only.
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 import gradio as gr
 
@@ -41,6 +41,7 @@ RESTART_KEYS = {
     ("ui", "server_name"),
     ("ui", "server_port"),
     ("ui", "share"),
+    ("ui", "idle_shutdown_minutes"),
     ("logging", "log_file"),
     ("logging", "json_log_file"),
     ("model_cache", "tensorrt_cache_dir"),
@@ -57,7 +58,7 @@ RESTART_KEYS = {
 
 @dataclass(frozen=True)
 class _Bool:
-    path: Tuple[str, ...]
+    path: tuple[str, ...]
     label: str
     default: bool = False
     info: str = ""
@@ -65,7 +66,7 @@ class _Bool:
 
 @dataclass(frozen=True)
 class _Int:
-    path: Tuple[str, ...]
+    path: tuple[str, ...]
     label: str
     default: int = 0
     minimum: int = 0
@@ -76,7 +77,7 @@ class _Int:
 
 @dataclass(frozen=True)
 class _Float:
-    path: Tuple[str, ...]
+    path: tuple[str, ...]
     label: str
     default: float = 0.0
     minimum: float = 0.0
@@ -87,7 +88,7 @@ class _Float:
 
 @dataclass(frozen=True)
 class _Text:
-    path: Tuple[str, ...]
+    path: tuple[str, ...]
     label: str
     default: str = ""
     info: str = ""
@@ -95,27 +96,27 @@ class _Text:
 
 @dataclass(frozen=True)
 class _Choice:
-    path: Tuple[str, ...]
+    path: tuple[str, ...]
     label: str
-    choices: Tuple[str, ...] = ()
+    choices: tuple[str, ...] = ()
     default: str = ""
     info: str = ""
 
 
 @dataclass(frozen=True)
 class _IntChoice:
-    path: Tuple[str, ...]
+    path: tuple[str, ...]
     label: str
-    choices: Tuple[int, ...] = ()
+    choices: tuple[int, ...] = ()
     default: int = 0
     info: str = ""
 
 
 @dataclass(frozen=True)
 class _Pair:
-    path: Tuple[str, ...]
+    path: tuple[str, ...]
     label: str
-    default: Tuple[int, int] = (640, 640)
+    default: tuple[int, int] = (640, 640)
     minimum: int = 160
     maximum: int = 1280
     info: str = ""
@@ -123,37 +124,29 @@ class _Pair:
 
 @dataclass(frozen=True)
 class _Csv:
-    path: Tuple[str, ...]
+    path: tuple[str, ...]
     label: str
-    default: Tuple[str, ...] = ()
+    default: tuple[str, ...] = ()
     info: str = ""
 
 
-def _enhancement_model_choices() -> Tuple[str, ...]:
+def _enhancement_model_choices() -> tuple[str, ...]:
     models = config.get("enhancement", "models", default={}) or {}
     if models:
         return tuple(models.keys())
     return ("RealESRGAN_x4plus",)
 
 
-SECTIONS: List[Tuple[str, List[Any]]] = [
+SECTIONS: list[tuple[str, list[Any]]] = [
     (
         "Limits & Files",
         [
             _Int(
                 ("limits", "max_file_size_mb"),
-                "Max upload size (MB)",
+                "Max image/GIF size (MB)",
                 500,
                 10,
                 4000,
-                10,
-            ),
-            _Int(
-                ("limits", "max_video_duration_sec"),
-                "Max video duration (sec)",
-                300,
-                10,
-                3600,
                 10,
             ),
             _Int(
@@ -166,9 +159,9 @@ SECTIONS: List[Tuple[str, List[Any]]] = [
             ),
             _Int(
                 ("limits", "max_gif_frames"),
-                "Max GIF frames",
+                "Max GIF frames (0 = no limit)",
                 500,
-                10,
+                0,
                 5000,
                 10,
             ),
@@ -290,6 +283,103 @@ SECTIONS: List[Tuple[str, List[Any]]] = [
             ),
             _Int(
                 ("face_detection", "ui_padding"), "Face thumbnail padding", 20, 0, 100
+            ),
+            _Bool(
+                ("face_detection", "occlusion_mask"),
+                "Occlusion mask (keep hair, hands, food over the face)",
+                True,
+            ),
+            _Choice(
+                ("face_detection", "swap_model"),
+                "Swap model",
+                (
+                    "hyperswap_1a_256",
+                    "hyperswap_1b_256",
+                    "hyperswap_1c_256",
+                    "ghost_3_256",
+                    "simswap_unofficial_512",
+                    "inswapper_128",
+                    "dfm",
+                ),
+                "hyperswap_1a_256",
+                "hyperswap 1a/1b/1c: 256 px (~400 MB each); 1b/1c carry more of the "
+                "source identity. ghost_3_256 (~850 MB) and simswap_unofficial_512 "
+                "(~240 MB). Downloaded on first use. inswapper_128: original 128 px model. "
+                "dfm: a per-person DeepFaceLab model (set its file below)",
+            ),
+            _Text(
+                ("face_detection", "dfm_model_path"),
+                "DFM model file (swap model: dfm)",
+                "",
+            ),
+            _Choice(
+                ("face_detection", "dfm_face_type"),
+                "DFM face type (as trained)",
+                ("whole_face", "full_face", "head"),
+                "whole_face",
+                "The face type chosen when the DFM model was trained in DeepFaceLab",
+            ),
+            _Float(
+                ("face_detection", "dfm_morph"),
+                "DFM morph factor (AMP models)",
+                0.75,
+                0.0,
+                1.0,
+                0.05,
+            ),
+            _Choice(
+                ("face_detection", "dfm_color_transfer"),
+                "DFM colour transfer",
+                ("none", "rct"),
+                "none",
+                "rct: match the rendered face's colour to the target's skin",
+            ),
+            _IntChoice(
+                ("face_detection", "swap_pixel_boost"),
+                "Swap pixel boost (large faces)",
+                (1, 2, 3, 4),
+                1,
+                "Swap the face at N x the model size, as N x N interleaved passes: "
+                "sharper lips and teeth on faces larger than 256 px, N^2 slower",
+            ),
+            _Bool(
+                ("face_detection", "keep_original_mouth"),
+                "Keep original teeth and tongue",
+                True,
+            ),
+            _Choice(
+                ("face_detection", "mouth_retention"),
+                "Mouth (lips, teeth)",
+                ("source", "full", "auto", "inner"),
+                "source",
+                "source: source face's lips, and its teeth when the source photo shows "
+                "them (else the target's). full: always the target's lips and teeth. "
+                "auto: target's only while open or eating. inner: target's teeth only",
+            ),
+            _Choice(
+                ("face_detection", "occluder_model"),
+                "Occluder model (mics, hands, food at the mouth)",
+                ("xseg", "none"),
+                "xseg",
+                "xseg: DeepFaceLab XSeg, GPL-3.0 weights, ~70 MB download on first use",
+            ),
+            _Float(
+                ("face_detection", "occlusion_temporal_smoothing"),
+                "Occlusion mask smoothing (video, 0 = off)",
+                0.3,
+                0.0,
+                0.8,
+                0.05,
+            ),
+            _Float(
+                ("face_detection", "identity_cluster_threshold"),
+                "Video/GIF people grouping (higher = stricter)",
+                0.42,
+                0.3,
+                0.7,
+                0.01,
+                "Detect Faces groups a clip's faces into people. Raise it if one "
+                "person shows up twice; lower it if two people are merged.",
             ),
             _Bool(
                 ("face_detection", "adaptive_enabled"),
@@ -624,6 +714,13 @@ SECTIONS: List[Tuple[str, List[Any]]] = [
                 1,
                 16,
             ),
+            _Int(
+                ("ui", "idle_shutdown_minutes"),
+                "Auto shut down after idle minutes (0 = never)",
+                30,
+                0,
+                1440,
+            ),
         ],
     ),
     (
@@ -671,7 +768,7 @@ def total_inputs() -> int:
     return sum(field_arity(spec) for spec in iter_editable_fields())
 
 
-def value_offset(path: Tuple[str, ...]) -> int:
+def value_offset(path: tuple[str, ...]) -> int:
     """Cursor into the flat value list where ``path`` starts."""
     cursor = 0
     for spec in iter_editable_fields():
@@ -681,9 +778,9 @@ def value_offset(path: Tuple[str, ...]) -> int:
     raise KeyError(f"Unknown settings path: {path}")
 
 
-def collect_current_values() -> List[Any]:
+def collect_current_values() -> list[Any]:
     """Read current config.yaml values in widget order (pairs expand)."""
-    values: List[Any] = []
+    values: list[Any] = []
     for spec in iter_editable_fields():
         current = config.get(*spec.path, default=spec.default)
         if isinstance(spec, _Bool):
@@ -781,9 +878,9 @@ def apply_settings_values(*values: Any) -> str:
             f"❌ Internal error: got {len(values)} values for "
             f"{total_inputs()} settings — nothing saved."
         )
-    scalars: Dict[tuple, Any] = {}
-    pairs: Dict[tuple, tuple] = {}
-    str_lists: Dict[tuple, list] = {}
+    scalars: dict[tuple, Any] = {}
+    pairs: dict[tuple, tuple] = {}
+    str_lists: dict[tuple, list] = {}
     # Only persist what actually changed: keeps the file diff minimal
     # (e.g. unquoted strings are not re-quoted) and makes the restart
     # note fire only when a restart-gated key changed.
@@ -845,7 +942,7 @@ def apply_settings_values(*values: Any) -> str:
     return message
 
 
-def discard_settings_values() -> List[Any]:
+def discard_settings_values() -> list[Any]:
     """Re-read config.yaml (used by the Discard button)."""
     return collect_current_values() + [
         "↩️ Discarded UI edits — showing config.yaml values."
@@ -926,7 +1023,7 @@ def create_settings_tab() -> dict:
             "Model catalogs below are system configuration (read-only)."
         )
 
-        field_widgets: List[Any] = []
+        field_widgets: list[Any] = []
         for section, fields in SECTIONS:
             with gr.Accordion(section, open=False):
                 for spec in fields:

@@ -10,6 +10,7 @@ import numpy as np
 import torch
 
 from processing.gpu_scheduler import assign_frames_to_gpus
+from utils import torch_device as tdev
 from utils.config_manager import config
 from utils.memory_manager import select_enhancement_gpu
 
@@ -152,8 +153,7 @@ class InMemoryEnhancer:
 
         if len(self.device_ids) <= 1:
             gpu_id = self.device_ids[0]
-            if torch.cuda.is_available():
-                torch.cuda.set_device(gpu_id)
+            tdev.set_device(gpu_id)
             bgr_frames = [cv2.cvtColor(f, cv2.COLOR_RGB2BGR) for f in frames]
             enhanced_bgr = self._enhance_bgr_batch(bgr_frames, gpu_id)
             return self._bgr_list_to_rgb(
@@ -167,13 +167,11 @@ class InMemoryEnhancer:
         def _worker(gpu_id: int, indices: List[int]) -> None:
             if not indices:
                 return
-            if torch.cuda.is_available():
-                torch.cuda.set_device(gpu_id)
-                torch.cuda.synchronize(gpu_id)
+            tdev.set_device(gpu_id)
+            tdev.synchronize(gpu_id)
             subset_bgr = [cv2.cvtColor(frames[i], cv2.COLOR_RGB2BGR) for i in indices]
             enhanced = self._enhance_bgr_batch(subset_bgr, gpu_id)
-            if torch.cuda.is_available():
-                torch.cuda.synchronize(gpu_id)
+            tdev.synchronize(gpu_id)
             rgb_out = self._bgr_list_to_rgb(
                 enhanced,
                 [frames[i] for i in indices],

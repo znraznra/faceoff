@@ -12,7 +12,6 @@ print("\n✅ Config loaded successfully!")
 # Test limits section
 print("\n[Limits]")
 print(f"  Max file size: {config.max_file_size_mb} MB")
-print(f"  Max video duration: {config.max_video_duration_sec} sec")
 print(f"  Max image pixels: {config.max_image_pixels:,}")
 print(f"  Max GIF frames: {config.max_gif_frames}")
 

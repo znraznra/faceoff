@@ -20,6 +20,7 @@ import cv2
 import numpy as np
 import torch
 
+from utils import torch_device as tdev
 from utils.config_manager import config
 from utils.lru_cache import LRUModelCache
 from utils.memory_manager import MemoryManager, refresh_gpu_memory
@@ -93,12 +94,12 @@ def _hat_cache_cleanup(model_tuple):
         if hasattr(model, "cpu"):
             model.cpu()
         if (
-            torch.cuda.is_available()
+            tdev.is_available()
             and isinstance(device, torch.device)
-            and device.type == "cuda"
+            and device.type == tdev.accelerator()
         ):
-            with torch.cuda.device(device):
-                torch.cuda.empty_cache()
+            with tdev.device_context(device):
+                tdev.empty_cache()
     except Exception:
         pass
     gc.collect()
@@ -119,8 +120,7 @@ def _hat_gpu_lock(gpu_id: int) -> threading.Lock:
 
 
 def _set_cuda_device(gpu_id: int) -> None:
-    if torch.cuda.is_available():
-        torch.cuda.set_device(gpu_id)
+    tdev.set_device(gpu_id)
 
 
 # Back-compat aliases used by padding helpers/tests
@@ -202,7 +202,7 @@ def _load_hat_model_impl(
 ) -> Tuple:
     """Load HAT weights onto a single GPU (caller must hold _hat_load_lock)."""
     _set_cuda_device(gpu_id)
-    device = torch.device(f"cuda:{gpu_id}" if torch.cuda.is_available() else "cpu")
+    device = tdev.device(gpu_id)
 
     model_info = HAT_MODELS.get(model_name, HAT_MODELS[DEFAULT_HAT_MODEL])
     arch = _hat_arch_for_model(model_name)
@@ -292,8 +292,7 @@ def _get_hat_model(
         try:
             model_tuple = _load_hat_model_impl(model_name, gpu_id, model_path)
             _hat_cache.put(cache_key, model_tuple)
-            if torch.cuda.is_available():
-                torch.cuda.synchronize(gpu_id)
+            tdev.synchronize(gpu_id)
             return model_tuple
         except Exception as e:
             logger.error("Failed to load HAT model: %s", e, exc_info=True)
@@ -322,10 +321,9 @@ def clear_hat_cache() -> None:
     global _hat_cache
     with _hat_load_lock:
         _hat_cache.clear()
-        if torch.cuda.is_available():
-            for gpu_id in range(torch.cuda.device_count()):
-                with torch.cuda.device(gpu_id):
-                    torch.cuda.empty_cache()
+        for gpu_id in range(tdev.device_count()):
+            with tdev.device_context(gpu_id):
+                tdev.empty_cache()
         gc.collect()
     logger.info("HAT model cache cleared")
 
@@ -609,7 +607,7 @@ def enhance_image_hat(
                 )
             logger.debug("HAT enhancement complete: %s -> %s", img.shape, result.shape)
             return result
-        except torch.cuda.OutOfMemoryError as oom_error:
+        except tdev.OOM_ERRORS as oom_error:
             last_error = oom_error
             logger.warning(
                 "HAT OOM at tile=%d on GPU %d — refreshing memory and retrying smaller",
@@ -667,8 +665,7 @@ def enhance_image_batch_hat(
             except Exception as e:
                 logger.warning("HAT failed for frame: %s", e)
                 results.append(None)
-        if torch.cuda.is_available():
-            torch.cuda.synchronize(gpu_id)
+        tdev.synchronize(gpu_id)
 
     return results
 
