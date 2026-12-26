@@ -40,6 +40,45 @@ Real-ESRGAN / BasicSR (super-resolution)
   - https://github.com/xinntao/Real-ESRGAN
   - https://github.com/XPixelGroup/BasicSR
 
+HyperSwap 1a (default face swapper, face_detection.swap_model: hyperswap_1a_256)
+  - FaceFusion weights, labelled "ResearchRAIL" by FaceFusion (a research
+    license with use restrictions; check its terms before any non-personal
+    use).
+  - Downloaded at runtime to models/swapper/hyperswap_1a_256.onnx (SHA-256
+    checked), not included in or distributed with this repository. Set
+    swap_model: inswapper_128 to use InsightFace's model instead.
+  - https://github.com/facefusion/facefusion-assets
+
+Other optional face swappers (face_detection.swap_model)
+  - hyperswap_1b_256, hyperswap_1c_256: later trainings of HyperSwap.
+  - ghost_3_256: GHOST (sber-swap) v3, with the crossface_ghost converter.
+  - simswap_unofficial_512: SimSwap at 512 px, with the crossface_simswap
+    converter.
+  - All are FaceFusion builds, downloaded at runtime to models/swapper/
+    (SHA-256 checked) only when selected. None are included in or
+    distributed with this repository.
+  - Their licenses are set by their authors and by FaceFusion, and they are
+    not restated here. Check the terms of each model before any use beyond
+    personal research.
+  - https://github.com/facefusion/facefusion-assets
+  - https://github.com/ai-forever/ghost
+  - https://github.com/neuralchen/SimSwap
+
+DeepFaceLab DFM models (face_detection.swap_model: dfm)
+  - Per-person models that you train or obtain yourself. FaceOff only loads
+    the file given in face_detection.dfm_model_path. The model's license and
+    the consent of the person it depicts are your responsibility.
+  - https://github.com/iperov/DeepFaceLab
+
+XSeg occluder (optional occlusion mask, face_detection.occluder_model: xseg)
+  - DeepFaceLab XSeg weights, ONNX build published by FaceFusion.
+  - GPL-3.0. Downloaded at runtime to models/occluder/xseg_1.onnx (SHA-256
+    checked), not included in or distributed with this repository. If you
+    redistribute those weights, GPL-3.0 applies to them. Set
+    occluder_model: none to use BiSeNet only.
+  - https://github.com/iperov/DeepFaceLab
+  - https://github.com/facefusion/facefusion-assets
+
 Other dependencies (PyTorch, ONNX Runtime, Gradio, OpenCV, NumPy, etc.)
   are distributed under their own permissive licenses (BSD, Apache-2.0,
   MIT). Refer to each project for details.

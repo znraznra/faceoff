@@ -47,7 +47,59 @@ chosen GPU/OpenVINO wheel. In such environments, `pip check` can report a missin
 CPU distribution despite a working GPU runtime. Do not install overlapping ORT
 distributions to fix that metadata warning; verify actual sessions instead.
 
-## Local processing
+## Installation on Linux
+
+Prerequisites: Python 3.12 (`uv` or `python3.12`), FFmpeg built with QSV, a C
+compiler for InsightFace, and for the B580 Intel's GPU compute stack
+(on Arch/CachyOS: `intel-compute-runtime`, `level-zero-loader`,
+`intel-media-driver`, `vpl-gpu-rt`). Use the profile venv's Python directly:
+`uv run` re-syncs `.venv` to the CUDA lock, so never use it for these profiles.
+
+```bash
+scripts/setup-hardware.sh b580
+scripts/run-hardware.sh b580 --verify --output-dir outputs/b580-validation
+scripts/run-hardware.sh b580 --ui          # Gradio UI with FACEOFF_PROFILE=b580
+```
+
+Linux-specific behavior of the B580 profile:
+
+- `onnxruntime-openvino` bundles its own OpenVINO libraries on Linux. Loading the
+  `openvino` package in the same process breaks the execution provider, so the
+  device-name lookup runs in a child process and is cross-checked against ORT's
+  own OpenVINO device list.
+- Mesa Rusticl (`RUSTICL_ENABLE`) shows the same card as a second OpenCL GPU,
+  which crashes the OpenVINO GPU plugin. The backend unsets it at import time.
+- OpenVINO's default GPU precision (FP16) faults the B580 on `w600k_r50`. The
+  profile sets `runtime.openvino_precision: FP32`; outputs match CPU to ~1e-5.
+- QSV encoding uses the DRM render node whose PCI ID is the B580. Override it
+  with `streaming.qsv_render_node: /dev/dri/renderDN` when needed.
+
+### App menu entry (Linux)
+
+You can start FaceOff from the app menu instead of a terminal. Do the setup
+above first, because the menu entry uses the profile environment.
+
+1. Run `scripts/install-desktop.sh b580` (or `p600`).
+2. Open the app menu and click **FaceOff**.
+3. Wait for the browser to open. The first start can take some minutes,
+   because FaceOff loads its models. A notification tells you that FaceOff
+   is starting.
+
+If FaceOff already runs, the menu entry only opens the page again.
+
+To stop FaceOff, use one of these:
+
+- The **Shut Down FaceOff** section at the bottom of the FaceOff page.
+- **Stop FaceOff** in the right-click menu of the FaceOff icon.
+- `scripts/faceoff-desktop.sh --stop b580` in a terminal.
+
+FaceOff also stops by itself after 30 minutes with no use
+(`ui.idle_shutdown_minutes`, `0` = never).
+
+The log is in `~/.local/state/faceoff/faceoff.log`. **Open log** in the
+right-click menu of the icon opens it. To remove the menu entry, run
+`scripts/install-desktop.sh --uninstall`.
+
 
 No browser or web server is started by either script. Outputs are local files.
 
@@ -71,12 +123,15 @@ target after approval. Hardware encoding failure stops the job.
 | Decode | FFmpeg CUDA decode, host frames | FFmpeg host decode |
 | H.264 output | Required `h264_nvenc`, explicit 6 Mb/s | Required `h264_qsv`, explicit 6 Mb/s |
 | TensorRT / PyNvVideoCodec | Disabled | Not installed / disabled |
-| Restoration / upscaling | Upstream CUDA implementations, opt-in; not part of swap-only verification | Rejected explicitly; XPU port not validated |
+| Restoration / upscaling | Upstream CUDA implementations, opt-in; not part of swap-only verification | PyTorch XPU (`runtime.torch_device: xpu`), Torch 2.13 XPU build |
 
-The Intel environment intentionally installs CPU Torch for surrounding utility
-code; **face-model inference runs on the Intel GPU through OpenVINO**, not Torch.
-The Intel path is not advertised as GPU-accelerated enhancement. Unsupported
-enhancement requests fail instead of silently using CPU or an NVIDIA card.
+On the Intel profile, **face detection, recognition and swapping run on the
+B580 through OpenVINO**. The PyTorch models (GFPGAN, CodeFormer, Real-ESRGAN,
+Swin2SR, HAT) run on the same card through PyTorch's XPU backend, selected by
+`runtime.torch_device: xpu` (see `utils/torch_device.py`). If `torch.xpu` is
+unavailable, restoration/upscaling requests fail instead of silently using the
+CPU or an NVIDIA card. CUDA-only zero-copy features (NVDEC, GPU frame retention,
+GPU paste, the GPU enhancement chain) remain disabled on Intel.
 
 GPU provider initialization is mandatory. Some graph nodes (for example shape
 operations) may still run on CPU; the verifier records actual node placement
@@ -129,3 +184,40 @@ P600 and UHD 630. Run the B580 verification command on that machine.
 
 The complete local report is `outputs/p600-validation/p600-verification.json`;
 related logs, ORT traces, environment snapshot and review files are beside it.
+
+## Linux B580 result on 2026-12-22
+
+CachyOS, Arc B580, `intel-compute-runtime` 26.44, Python 3.12, CPU Torch 2.6.0 (before the XPU port),
+ORT-OpenVINO 1.23.0, OpenVINO 2025.3.0. `run-hardware.sh b580 --verify` passed:
+image swap, a 24-frame 480p video swap with audio, `h264_qsv` encode on
+`/dev/dri/renderD128` and full decode. ORT traces show detection, recognition and
+swapping nodes on the OpenVINO provider. The Gradio UI starts and its face
+detection runs on the B580.
+
+### PyTorch XPU port (same day)
+
+Torch 2.13.0+xpu / torchvision 0.28.0+xpu (`torch.xpu` reports the B580, 12 GB).
+Each PyTorch model ran through FaceOff's own entry points on XPU and on CPU:
+
+| Model | XPU time | CPU time | XPU vs CPU |
+| --- | --- | --- | --- |
+| GFPGAN v1.4 (425×292 frame) | 1.14 s | 3.53 s | PSNR 64 dB |
+| CodeFormer (same frame) | 0.29 s | 3.87 s | PSNR 86 dB |
+| Real-ESRGAN x4plus FP32 (248×168 → ×4) | 0.39 s | 4.04 s | PSNR 90 dB |
+| Real-ESRGAN x4plus FP16 on XPU vs FP32 CPU | 0.20 s | — | PSNR 61 dB |
+| Swin2SR x4, FP16 autocast on XPU | 0.10 s | 1.87 s | PSNR 65 dB |
+| HAT x4, FP32 (120×80 input) | 0.30 s | 6.70 s | identical input: max diff 4e-6 |
+
+Timings are after warm-up, single run, tiny inputs; not a benchmark. HAT picks
+tiled vs direct inference from free GPU memory, so the CPU reference took the
+tiled path; on an identical tensor XPU and CPU agree to 4e-6.
+
+An end-to-end image job (swap + GFPGAN + Real-ESRGAN 2×) and a 24-frame 480p
+video job with restoration and enhancement passed on the B580, with QSV encode
+and audio retained. The Gradio UI starts with the XPU build. The swap
+verification still passes with XPU PyTorch in the same process.
+
+PyTorch XPU initializes the OpenCL loader too, so `RUSTICL_ENABLE` is removed
+when `utils.hardware_backend` is imported (before any GPU runtime starts), not
+lazily. Without that, enabling enhancement made OpenVINO see the card twice; the
+device cross-check refused to run instead of guessing.

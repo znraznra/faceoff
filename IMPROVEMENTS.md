@@ -19,7 +19,7 @@ All 4 planned improvements have been successfully implemented:
 
 **Key Settings:**
 ```yaml
-limits: max_file_size_mb, max_video_duration_sec, etc.
+limits: max_file_size_mb (images and GIFs), max_image_pixels, etc.
 gpu: batch_size, tensorrt_enabled, tensorrt_fp16, etc.
 face_detection: confidence_threshold, adaptive_enabled, etc.
 enhancement: 6 models with metadata
@@ -155,6 +155,106 @@ manager = MemoryManager(device_id=0)
 optimal_batch = manager.get_optimal_batch_size(current_batch_size=4)
 manager.clear_cache(force=True)
 ```
+
+---
+
+## Fork additions (December 2026)
+
+These changes were made in this fork after upstream 2.12.0. Settings are
+described in [CONFIG_README.md](CONFIG_README.md); user steps are in the
+README's Usage section.
+
+### 5. Swap models beyond inswapper ✅
+**Files:** `core/hyperswap.py`, `core/dfm_swapper.py`
+
+- `HyperSwapper` runs FaceFusion's HyperSwap 1a/1b/1c (256 px), GHOST 3
+  (256 px) and SimSwap (512 px) on ONNX Runtime. It keeps INSwapper's
+  `get()` signature (BGR in, BGR out), so the rest of the pipeline did not
+  change. GHOST and SimSwap convert the ArcFace embedding with their
+  `crossface_*` models.
+- Weights download on first use to `models/swapper/` and are SHA-256 checked.
+- Pixel boost (`swap_pixel_boost`, 1-4) swaps an N× crop as N×N interleaved
+  sub-images and puts them back together. It costs N² inferences per face.
+- `DFMSwapper` loads DeepFaceLab/DeepFaceLive `.dfm` models. The source
+  identity is in the model, so the source photo's embedding is not used.
+  Its 5-point crop templates were measured on DeepFaceLab's own crops.
+
+### 6. Occlusion and mouth handling ✅
+**Files:** `core/face_occlusion.py`, `core/mouth_transplant.py`
+
+- BiSeNet face parsing (facexlib) on the original target face keeps the
+  swapped pixels only on visible skin, eyes, brows, nose and lips. Hair,
+  hands and objects come back from the original.
+- The XSeg occluder (DeepFaceLab, ONNX from FaceFusion) finds objects that
+  BiSeNet "sees through", such as microphones and food at the mouth. A pixel
+  stays swapped only if both masks agree.
+- `mouth_retention` selects whose mouth is kept (`source`, `full`, `auto`,
+  `inner`). With `source`, `mouth_transplant` lifts the teeth from the source
+  photo and fits the upper and lower rows to the target's lips separately.
+- Masks are smoothed over time per face in video (`occlusion_temporal_smoothing`).
+  Face restoration output is masked the same way.
+
+### 7. Whole-clip face scan for multi-face swap ✅
+**Files:** `core/face_identity.py`, `ui/helpers/face_detection.py`,
+`processing/streaming_media.py`
+
+- Problem: **Detect Faces** looked only at the first frame. People who came
+  into view later could not be mapped. Target indices meant "Nth face from
+  the left", so a mapping could move to the wrong person.
+- **Detect Faces** now samples about 2 frames per second over the whole
+  video or GIF (12-240 frames). It clusters the faces by their buffalo_l
+  embeddings (greedy online clustering, then a merge pass). Each cluster is
+  one person, with the clearest crop as its thumbnail.
+- During the swap, `IdentityFaceTracker` replaces the position-based
+  tracker. It matches each frame's faces to the scanned people with a global
+  greedy assignment on cosine similarity. Slot *i* is always person *i*, so
+  the existing `(source, target)` mappings and `_swap_frame` did not change.
+- Head turns: if a person's similarity drops below the threshold, the face
+  that overlaps their last box (IoU ≥ 0.4) keeps the slot, if its similarity
+  is still above 0.15. This lasts at most 24 frames.
+- The GPU detection path is turned off for identity jobs, because it feeds
+  InsightFace a different channel order than the scan.
+- Mapping the same target again replaces its source, so no face is swapped
+  two times.
+
+### 8. Several source photos ✅
+**Files:** `processing/source_faces.py`, `ui/helpers/source_images.py`
+
+- Each tab has a **More Source Images** upload (up to 16 files). Source faces
+  are numbered over all photos: the main image first, then each extra photo,
+  each sorted from left to right.
+- The gallery and the swap both use `processing/source_faces.py`, so the
+  numbers always agree. Mouth data is prepared against the photo that each
+  face came from.
+
+### 9. Quadro P600 and Intel Arc B580 profiles ✅
+**Files:** `profiles/`, `utils/hardware_backend.py`, `utils/torch_device.py`,
+`scripts/setup-hardware.*`, `scripts/run-hardware.*`
+
+- Separate environments (`.venv-p600`, `.venv-b580`) so the CUDA-13 lockfile
+  stays unchanged. The B580 runs ONNX models on OpenVINO and PyTorch models
+  on XPU, and encodes with Quick Sync. Details and test results are in
+  [HARDWARE_PROFILES.md](HARDWARE_PROFILES.md).
+- Linux has an app-menu launcher (`scripts/install-desktop.sh`).
+
+### 10. Network access, shut down and idle shutdown ✅
+**Files:** `utils/lan_access.py`, `utils/server_lifecycle.py`,
+`ui/components/shutdown_controls.py`
+
+- The UI serves the local network by default, with an optional login from
+  `FACEOFF_UI_PASSWORD`. The startup log prints the addresses.
+- **Shut Down FaceOff** cancels a running job, then sends SIGTERM to the
+  process, so the normal cleanup handler runs. A forced exit follows after
+  20 s if a thread blocks.
+- The idle watchdog stops the server after `ui.idle_shutdown_minutes`. An
+  ASGI middleware counts `/queue/join` and `/upload` requests as activity.
+  It reads the event's `fn_index` and ignores timer handlers (the Logs tab's
+  refresh). A busy counter around swaps and scans makes sure that a long job
+  is never interrupted.
+
+### Testing
+599 tests (583 pass, 16 skip without CUDA). The scan, the source photos and
+the shutdown were also run end to end on the Arc B580 with real models.
 
 ---
 
