@@ -242,36 +242,149 @@ def detect_faces_for_mapping(
         )
 
 
-def detect_faces_with_thumbnails(source_img, target_file, face_confidence):
-    """
-    Detect faces in source image and target GIF/video (first frame).
-    Returns 7 values for Gradio event handler compatibility.
+# ---------------------------------------------------------------------------
+# Whole-clip scan (Video and GIF tabs)
+# ---------------------------------------------------------------------------
 
-    Args:
-        source_img: Source PIL Image
-        target_file: Target file (video/GIF)
-        face_confidence: Detection confidence threshold
+_THUMB_MAX_SIDE = 256
 
-    Returns:
-        Tuple of 7 values: (src_gallery, tgt_gallery, status, src_dropdown, tgt_dropdown, src_visible, tgt_visible)
+
+def _video_scan_plan(duration: float, source_fps: float) -> Tuple[float, int]:
+    """Pick (decode fps, expected sample count) to cover the whole clip."""
+    per_second = float(
+        config.get("face_detection", "video_scan_samples_per_second", default=2.0)
+    )
+    max_samples = int(config.get("face_detection", "video_scan_max_samples", default=240))
+    min_samples = 12
+    if duration <= 0:
+        return max(per_second, 0.1), max_samples
+    samples = int(round(duration * per_second))
+    samples = max(min_samples, min(max_samples, samples))
+    sample_fps = samples / duration
+    if source_fps > 0:
+        sample_fps = min(sample_fps, source_fps)
+    return sample_fps, samples
+
+
+def _format_timestamp(seconds: float) -> str:
+    seconds = max(0, int(seconds))
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def _identity_thumbnail(crop: np.ndarray, index: int) -> Image.Image:
+    thumb = Image.fromarray(crop)
+    if max(thumb.size) > _THUMB_MAX_SIDE:
+        thumb.thumbnail((_THUMB_MAX_SIDE, _THUMB_MAX_SIDE))
+    elif max(thumb.size) < 128:
+        scale = 128 / max(thumb.size)
+        thumb = thumb.resize(
+            (max(1, int(thumb.width * scale)), max(1, int(thumb.height * scale)))
+        )
+    return add_index_overlay(thumb, index)
+
+
+def scan_video_identities(
+    video_path: str,
+    face_confidence: float,
+    progress=None,
+    processor: Optional[MediaProcessor] = None,
+):
     """
-    if source_img is None or target_file is None:
+    Detect faces in frames sampled across the whole video and group them
+    into people. Returns ``(identities, frames_scanned)``.
+    """
+    from core.face_identity import cluster_identities, observations_from_frame
+    from utils import video_io
+
+    meta = video_io.probe_video(video_path)
+    duration = float(meta.get("duration") or 0.0)
+    sample_fps, expected = _video_scan_plan(duration, float(meta.get("fps") or 0.0))
+    processor = processor or _get_ui_processor()
+    threshold = float(
+        config.get("face_detection", "identity_cluster_threshold", default=0.42)
+    )
+
+    observations = []
+    scanned = 0
+    with video_io.StreamingFrameReader(
+        video_path, fps=sample_fps, hwaccel=False
+    ) as reader:
+        while True:
+            frames = reader.read_chunk(8)
+            if not frames:
+                break
+            for frame in frames:
+                timestamp = scanned / sample_fps
+                faces = processor.get_faces(frame)
+                faces = filter_faces_by_confidence(faces, face_confidence)
+                observations.extend(observations_from_frame(frame, faces, timestamp))
+                scanned += 1
+                if progress is not None:
+                    progress(
+                        min(scanned / max(expected, 1), 1.0),
+                        desc=f"Scanning for faces ({scanned}/{expected} frames)",
+                    )
+
+    logger.info(
+        "Video face scan: %d frame(s) at %.2f fps, %d face(s) detected",
+        scanned,
+        sample_fps,
+        len(observations),
+    )
+    return cluster_identities(observations, threshold=threshold), scanned
+
+
+def detect_faces_video(
+    source_img, target_file, face_confidence, progress=gr.Progress()
+):
+    """Video tab "Detect Faces": scan the whole video, one entry per person."""
+    return _detect_faces_whole_clip(
+        "video", source_img, target_file, face_confidence, progress
+    )
+
+
+def detect_faces_gif(source_img, target_file, face_confidence, progress=gr.Progress()):
+    """GIF tab "Detect Faces": scan every part of the GIF, one entry per person."""
+    return _detect_faces_whole_clip(
+        "gif", source_img, target_file, face_confidence, progress
+    )
+
+
+def _detect_faces_whole_clip(
+    media_kind: str, source_img, target_file, face_confidence, progress=None
+):
+    """
+    Scan the WHOLE target clip (video or GIF), one gallery entry per person.
+
+    Returns 8 values: (src_gallery, tgt_gallery, status, src_dropdown,
+    tgt_dropdown, src_visible, tgt_visible, mappings_text). The previous
+    mappings are cleared because target indices now refer to the new scan.
+    """
+    from ui.handlers.processing_handlers import get_face_mapping_manager
+    from utils.validation import resolve_gradio_file_path
+
+    manager = get_face_mapping_manager(media_kind)
+    noun = "GIF" if media_kind == "gif" else "video"
+
+    def _fail(status: str):
+        manager.set_target_identities(None)
+        manager.clear()
         return (
             [],
             [],
-            "Upload both source and target file first",
-            gr.update(choices=[]),
-            gr.update(choices=[]),
+            status,
+            gr.update(choices=[], value=None),
+            gr.update(choices=[], value=None),
             gr.update(visible=False),
             gr.update(visible=False),
+            "No mappings",
         )
 
-    from utils import video_io
-    from utils.validation import resolve_gradio_file_path
-
-    processor = _get_ui_processor()
+    if source_img is None or target_file is None:
+        return _fail(f"Upload both source image and target {noun} first")
 
     try:
+        processor = _get_ui_processor()
         src_rgb = _pil_to_rgb_array(source_img)
         src_faces_raw = processor.get_faces(src_rgb)
         src_faces_raw = filter_faces_by_confidence(src_faces_raw, face_confidence)
@@ -279,73 +392,46 @@ def detect_faces_with_thumbnails(source_img, target_file, face_confidence):
         src_faces = extract_face_thumbnails(src_rgb, src_faces_raw, with_index=True)
 
         target_path = resolve_gradio_file_path(target_file)
-
-        if target_path.lower().endswith(".gif"):
-            with video_io.StreamingFrameReader(
-                target_path,
-                fps=float(config.streaming_gif_decode_fps),
-                hwaccel=False,
-            ) as reader:
-                frames = reader.read_chunk(1)
-            first_frame_rgb = (
-                frames[0]
-                if frames
-                else np.array(Image.open(target_path).convert("RGB"))
-            )
-        else:
-            with video_io.StreamingFrameReader(target_path, hwaccel=False) as reader:
-                frames = reader.read_chunk(1)
-            first_frame_rgb = (
-                frames[0] if frames else np.zeros((64, 64, 3), dtype=np.uint8)
-            )
-
-        tgt_faces_raw = processor.get_faces(first_frame_rgb)
-        tgt_faces_raw = filter_faces_by_confidence(tgt_faces_raw, face_confidence)
-        tgt_faces_raw = sort_faces_by_position(tgt_faces_raw)
-
-        tgt_faces = extract_face_thumbnails(
-            first_frame_rgb, tgt_faces_raw, with_index=True
+        identities, scanned = scan_video_identities(
+            target_path, face_confidence, progress=progress, processor=processor
         )
 
-        if not src_faces or not tgt_faces:
-            status = f"⚠️ Detection failed - Source: {len(src_faces)} faces, Target: {len(tgt_faces)} faces"
-            return (
-                [],
-                [],
-                status,
-                gr.update(choices=[]),
-                gr.update(choices=[]),
-                gr.update(visible=False),
-                gr.update(visible=False),
+        if not src_faces or not identities:
+            return _fail(
+                f"⚠️ Detection failed - Source: {len(src_faces)} face(s), "
+                f"Target {noun}: {len(identities)} person(s) in {scanned} frame(s)"
             )
 
-        # Create dropdown choices
-        src_choices = [f"Source Face {i}" for i in range(len(src_faces))]
-        tgt_choices = [f"Target Face {i}" for i in range(len(tgt_faces))]
-        status = f"✅ Detected {len(src_faces)} source face(s) and {len(tgt_faces)} target face(s)"
+        tgt_gallery = []
+        for idx, ident in enumerate(identities):
+            share = 100.0 * ident.appearances / max(scanned, 1)
+            caption = (
+                f"Target Face {idx} · on screen {share:.0f}% · "
+                f"first seen {_format_timestamp(ident.first_seen)}"
+            )
+            tgt_gallery.append((_identity_thumbnail(ident.thumbnail, idx), caption))
 
+        manager.clear()
+        manager.set_target_identities([ident.embedding for ident in identities])
+
+        src_choices = [f"Source Face {i}" for i in range(len(src_faces))]
+        tgt_choices = [f"Target Face {i}" for i in range(len(identities))]
+        status = (
+            f"✅ {len(src_faces)} source face(s); {len(identities)} different "
+            f"people found across the whole {noun} ({scanned} frames scanned). "
+            "Pick a source face, then click the target person to swap."
+        )
         return (
             src_faces,
-            tgt_faces,
+            tgt_gallery,
             status,
-            gr.update(
-                choices=src_choices, value=src_choices[0] if src_choices else None
-            ),
-            gr.update(
-                choices=tgt_choices, value=tgt_choices[0] if tgt_choices else None
-            ),
+            gr.update(choices=src_choices, value=src_choices[0]),
+            gr.update(choices=tgt_choices, value=tgt_choices[0]),
             gr.update(visible=True),
             gr.update(visible=True),
+            "No mappings",
         )
 
     except Exception as e:
-        logger.error(f"Face detection with thumbnails failed: {e}")
-        return (
-            [],
-            [],
-            f"❌ Error: {str(e)}",
-            gr.update(choices=[]),
-            gr.update(choices=[]),
-            gr.update(visible=False),
-            gr.update(visible=False),
-        )
+        logger.error("%s face scan failed: %s", noun, e, exc_info=True)
+        return _fail(f"❌ Error: {str(e)}")

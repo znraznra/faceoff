@@ -6,6 +6,7 @@ from processing.job_control import request_job_cancel
 from ui.handlers.processing_handlers import (
     add_face_mapping_gif,
     clear_face_mappings_gif,
+    reset_face_scan_gif,
     process_gif,
 )
 from ui.helpers.controls import (
@@ -19,7 +20,7 @@ from ui.helpers.controls import (
     toggle_restoration_controls,
     update_model_choices,
 )
-from ui.helpers.face_detection import detect_faces_simple, detect_faces_with_thumbnails
+from ui.helpers.face_detection import detect_faces_gif, detect_faces_simple
 from ui.helpers.face_mapping import (
     add_face_mapping,
     auto_map_single_pair,
@@ -62,7 +63,7 @@ def create_gif_tab():
                     label="Preview", visible=False, show_label=True
                 )
                 target_faces_gallery_gif = gr.Gallery(
-                    label="Target Faces (First Frame)",
+                    label="People in Target GIF (whole GIF scanned)",
                     columns=4,
                     height="auto",
                     visible=False,
@@ -85,9 +86,12 @@ def create_gif_tab():
             gr.Markdown("""
             **Instructions:**
             1. Upload source image and target GIF
-            2. Click "Detect Faces" to preview faces (GIF: first frame analyzed)
-            3. Add mappings for which source face goes to which target face
-            4. Mappings apply to all frames in the GIF
+            2. Click "Detect Faces": the whole GIF is scanned and every
+               different person gets one thumbnail, even if they only show up later
+            3. Click a source face, then click the target person it should replace
+               (or pick both in the dropdowns and press "Add Mapping")
+            4. Each mapping follows that person through the whole GIF; people you
+               don't map are left as they are
             """)
 
             detect_faces_btn_gif = gr.Button(
@@ -343,7 +347,7 @@ def wire_gif_tab(gif_components, gallery_components):
         inputs=[gif_components["target_gif_file"]],
         outputs=[gif_components["target_gif_preview"]],
     ).then(
-        clear_face_mappings_gif,
+        reset_face_scan_gif,
         outputs=[
             gif_components["face_mapping_status_gif"],
             gif_components["current_mappings_gif"],
@@ -352,7 +356,7 @@ def wire_gif_tab(gif_components, gallery_components):
 
     # GIF face mapping
     gif_components["detect_faces_btn_gif"].click(
-        detect_faces_with_thumbnails,
+        detect_faces_gif,
         inputs=[
             gif_components["source_gif"],
             gif_components["target_gif_file"],
@@ -366,6 +370,7 @@ def wire_gif_tab(gif_components, gallery_components):
             gif_components["mapping_target_idx_gif"],
             gif_components["source_faces_gallery_gif"],
             gif_components["target_faces_gallery_gif"],
+            gif_components["current_mappings_gif"],
         ],
     ).then(
         # One face each side: mapping is unambiguous, create it directly.

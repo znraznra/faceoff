@@ -169,6 +169,15 @@ class FaceTracker:
         self.previous_faces = []
         self._slot_embeddings = []
 
+    def spawn(self) -> "FaceTracker":
+        """Fresh tracker with the same settings, for a separate frame stream."""
+        return FaceTracker(
+            iou_threshold=self.iou_threshold,
+            embedding_threshold=self.embedding_threshold,
+            embedding_enabled=self.embedding_enabled,
+            embedding_ema=self.embedding_ema,
+        )
+
     def _ensure_slot_count(self, count: int) -> None:
         while len(self._slot_embeddings) < count:
             self._slot_embeddings.append(None)
@@ -472,13 +481,33 @@ class FaceMappingManager:
     def __init__(self):
         """Initialize face mapping manager with thread lock."""
         self._mappings: List[Tuple[int, int]] = []
+        # Whole-video scan: one recognition embedding per target person. When
+        # set, target indices in mappings refer to these people, not to the
+        # left-to-right order of faces in the first frame.
+        self._target_identities: Optional[List[np.ndarray]] = None
         self._lock = threading.Lock()
 
     def add(self, source_idx: int, target_idx: int) -> None:
-        """Add a face mapping (thread-safe)."""
+        """Map a source face onto a target face (thread-safe).
+
+        A target gets one source: mapping it again replaces the earlier one,
+        so the face is not swapped twice.
+        """
         with self._lock:
+            self._mappings = [m for m in self._mappings if m[1] != target_idx]
             self._mappings.append((source_idx, target_idx))
         logger.info("Added face mapping: Source %d → Target %d", source_idx, target_idx)
+
+    def set_target_identities(self, embeddings: Optional[List[np.ndarray]]) -> None:
+        """Store (or with ``None`` drop) the people found by a whole-video scan."""
+        with self._lock:
+            self._target_identities = list(embeddings) if embeddings else None
+
+    def get_target_identities(self) -> Optional[List[np.ndarray]]:
+        with self._lock:
+            return (
+                list(self._target_identities) if self._target_identities else None
+            )
 
     def clear(self) -> None:
         """Clear all face mappings (thread-safe)."""

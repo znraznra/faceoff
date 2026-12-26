@@ -78,7 +78,10 @@ def validate_target_video_upload(target_file) -> Tuple[str, str, Any]:
     from ui.helpers.face_mapping import clear_face_mappings as helper_clear_mappings
     from utils.temp_manager import get_temp_manager
 
-    _, mappings_text = helper_clear_mappings(get_face_mapping_manager("video"))
+    manager = get_face_mapping_manager("video")
+    # People found in the previous video do not exist in this one.
+    manager.set_target_identities(None)
+    _, mappings_text = helper_clear_mappings(manager)
     hidden_preview = gr.update(visible=False, value=None)
 
     if target_file is None:

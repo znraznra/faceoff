@@ -50,6 +50,7 @@ def process_gif(
     restoration_model: str = "GFPGAN",
     *,
     stage_cb: Optional[Callable[[float, str], None]] = None,
+    target_identities: Optional[List[np.ndarray]] = None,
 ) -> Tuple[None, Optional[str]]:
     """Process GIF files with face swapping via the streaming pipeline."""
     if not device_ids:
@@ -72,6 +73,7 @@ def process_gif(
         face_confidence=face_confidence,
         device_ids=device_ids,
         face_mappings=face_mappings,
+        target_identities=target_identities,
         enhance=enhance,
         tile_size=tile_size,
         outscale=outscale,

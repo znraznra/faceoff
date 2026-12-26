@@ -37,6 +37,9 @@ class ProcessOptions:
     face_confidence: float = 0.5
     gpu_selection: Optional[str] = None
     face_mappings: Optional[List[Tuple[int, int]]] = None
+    # One recognition embedding per person from the whole-video scan; when
+    # set, mapping target indices refer to these people (video and GIF).
+    target_identities: Optional[List[np.ndarray]] = None
     model_name: str = "RealESRGAN_x4plus"
     denoise_strength: float = 0.5
     use_fp32: bool = False
@@ -201,6 +204,7 @@ def process_media(
                 opts.enhancement_model,
                 opts.restoration_model,
                 stage_cb=stage_cb,
+                target_identities=opts.target_identities,
             )
         elif opts.media_type == "video":
             result_path, video_path = process_video(
@@ -223,6 +227,7 @@ def process_media(
                 enhancement_model=opts.enhancement_model,
                 restoration_model=opts.restoration_model,
                 stage_cb=stage_cb,
+                target_identities=opts.target_identities,
             )
         elif opts.media_type == "gif":
             result_path, video_path = process_gif(

@@ -19,7 +19,7 @@ from ui.helpers.controls import (
     toggle_restoration_controls,
     update_model_choices,
 )
-from ui.helpers.face_detection import detect_faces_simple, detect_faces_with_thumbnails
+from ui.helpers.face_detection import detect_faces_simple, detect_faces_video
 from ui.helpers.face_mapping import (
     add_face_mapping,
     auto_map_single_pair,
@@ -69,7 +69,7 @@ def create_video_tab():
                     show_label=True,
                 )
                 target_faces_gallery_vid = gr.Gallery(
-                    label="Target Faces (First Frame)",
+                    label="People in Target Video (whole video scanned)",
                     columns=4,
                     height="auto",
                     visible=False,
@@ -95,9 +95,12 @@ def create_video_tab():
             gr.Markdown("""
             **Instructions:**
             1. Upload source image and target video
-            2. Click "Detect Faces" to preview faces (Video: first frame analyzed)
-            3. Add mappings for which source face goes to which target face
-            4. Mappings apply to all frames in the video
+            2. Click "Detect Faces": the whole video is scanned and every
+               different person gets one thumbnail, even if they only show up later
+            3. Click a source face, then click the target person it should replace
+               (or pick both in the dropdowns and press "Add Mapping")
+            4. Each mapping follows that person through the whole video; people you
+               don't map are left as they are
             """)
 
             detect_faces_btn_vid = gr.Button(
@@ -359,7 +362,7 @@ def wire_video_tab(vid_components, gallery_components):
 
     # Video face mapping
     vid_components["detect_faces_btn_vid"].click(
-        detect_faces_with_thumbnails,
+        detect_faces_video,
         inputs=[
             vid_components["source_vid"],
             vid_components["target_vid"],
@@ -373,6 +376,7 @@ def wire_video_tab(vid_components, gallery_components):
             vid_components["mapping_target_idx_vid"],
             vid_components["source_faces_gallery_vid"],
             vid_components["target_faces_gallery_vid"],
+            vid_components["current_mappings_vid"],
         ],
     ).then(
         # One face each side: mapping is unambiguous, create it directly.

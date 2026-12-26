@@ -244,9 +244,7 @@ def _process_chunk_with_oom_fallback(
         fallback_kwargs["defer_download"] = False
         fallback_kwargs["batch_size"] = new_batch if should_retry else batch_size
         for frame in chunk:
-            single_tracker = (
-                FaceTracker(iou_threshold=config.iou_threshold) if tracker else None
-            )
+            single_tracker = tracker.spawn() if tracker else None
             batch, _ = _process_chunk(
                 [frame],
                 face_tracker=single_tracker or tracker,
@@ -306,6 +304,7 @@ def process_streaming(
     face_confidence: float = 0.5,
     device_ids: Optional[List[int]] = None,
     face_mappings: Optional[List[Tuple[int, int]]] = None,
+    target_identities: Optional[List[np.ndarray]] = None,
     enhance: bool = False,
     tile_size: int = 256,
     outscale: int = 4,
@@ -431,7 +430,25 @@ def process_streaming(
             enhancement_model,
         )
     batch_size = config.batch_size
-    face_tracker = FaceTracker(iou_threshold=config.iou_threshold)
+    use_identities = bool(face_mappings and target_identities)
+    if use_identities:
+        from core.face_identity import IdentityFaceTracker
+
+        face_tracker = IdentityFaceTracker(
+            target_identities,
+            threshold=config.embedding_similarity_threshold,
+        )
+        logger.info(
+            "Multi-face swap by identity: %d scanned person(s), mappings=%s",
+            face_tracker.identity_count,
+            face_mappings,
+        )
+        if profile is not None and profile.detection_on_gpu:
+            # The GPU detector path hands InsightFace differently ordered
+            # channels than the Detect Faces scan, which skews embeddings.
+            profile = replace(profile, detection_on_gpu=False)
+    else:
+        face_tracker = FaceTracker(iou_threshold=config.iou_threshold)
     memory_manager = MemoryManager(device_ids[0])
 
     timestamp = int(time.time() * 1000)
@@ -498,7 +515,13 @@ def process_streaming(
             # Validate face mappings against the main reader's first
             # chunk instead of opening a second preview reader.
             pending_chunk = reader.read_chunk(chunk_size)
-            if face_mappings and pending_chunk:
+            if use_identities:
+                from utils.validation import validate_face_mappings_or_raise
+
+                validate_face_mappings_or_raise(
+                    face_mappings, len(src_faces), face_tracker.identity_count
+                )
+            elif face_mappings and pending_chunk:
                 from utils.validation import validate_face_mappings_or_raise
 
                 preview_dst = processor.get_faces(pending_chunk[0])

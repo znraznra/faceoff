@@ -179,8 +179,15 @@ def _process_input(
                 model_name = MODEL_OPTIONS[DEFAULT_MODEL]["model_name"]
 
         source_array = np.array(source_image)
-        mappings = get_face_mapping_manager(media_kind).get()
+        mapping_manager = get_face_mapping_manager(media_kind)
+        mappings = mapping_manager.get()
         logger.info("Face mapping manager returned (%s): %s", media_kind, mappings)
+        # Whole-video scan: target indices are people, matched per frame.
+        target_identities = (
+            mapping_manager.get_target_identities()
+            if mappings and media_type in ("video", "gif")
+            else None
+        )
 
         output_dir = Path("outputs")
         output_dir.mkdir(exist_ok=True)
@@ -216,6 +223,7 @@ def _process_input(
             face_confidence=confidence,
             gpu_selection=gpu_selection,
             face_mappings=mappings,
+            target_identities=target_identities,
             model_name=model_name,
             denoise_strength=denoise_strength,
             use_fp32=use_fp32,
@@ -468,6 +476,12 @@ def clear_face_mappings_image() -> Tuple[Any, Any]:
 
 
 def clear_face_mappings_gif() -> Tuple[Any, Any]:
+    return _clear_face_mappings_for_tab("gif")
+
+
+def reset_face_scan_gif() -> Tuple[Any, Any]:
+    """New target GIF: drop the people from the old scan and the mappings."""
+    get_face_mapping_manager("gif").set_target_identities(None)
     return _clear_face_mappings_for_tab("gif")
 
 

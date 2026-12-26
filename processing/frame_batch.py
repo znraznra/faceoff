@@ -313,7 +313,11 @@ def process_chunk_multi_gpu(
         if not indices:
             return
         gpu_inst = next(g for g in gpu_instances if g.device_id == dev_id)
-        tracker = FaceTracker(iou_threshold=config.iou_threshold)
+        tracker = (
+            face_tracker.spawn()
+            if face_tracker is not None
+            else FaceTracker(iou_threshold=config.iou_threshold)
+        )
         subset = [frames[i] for i in indices]
         chunk_buf = frame_buffer if dev_id == device_ids[0] else None
         for start in range(0, len(subset), batch_size):
