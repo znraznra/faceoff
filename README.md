@@ -2,9 +2,9 @@
 
 # FaceOff
 
-**Local, GPU-accelerated face swapping — Image · GIF · Video**
+**Local face swap on your GPU — image · GIF · video**
 
-FaceOff swaps faces in images, GIFs and videos on your own computer. It runs on NVIDIA GPUs (one or more) and on the Intel Arc B580. Your media does not go to the cloud, and you do not need an account.
+FaceOff swaps faces in images, GIFs and videos on your computer. It works on 1 or more NVIDIA GPUs and on the Intel Arc B580. Your files stay on your computer. You do not need an account.
 
 ![Python](https://img.shields.io/badge/python-3.12-3776ab?logo=python&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-22863a?logo=opensourceinitiative&logoColor=white)
@@ -12,11 +12,27 @@ FaceOff swaps faces in images, GIFs and videos on your own computer. It runs on 
 ![CUDA](https://img.shields.io/badge/CUDA-multi--GPU-76b900?logo=nvidia&logoColor=white)
 ![Intel Arc](https://img.shields.io/badge/Intel%20Arc-B580-0071c5?logo=intel&logoColor=white)
 ![UI](https://img.shields.io/badge/UI-Gradio-ff7c00?logo=gradio&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-599-blue?logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-639-blue?logo=pytest&logoColor=white)
 
-[Quick Start](#quick-start) · [Features](#features) · [Usage](#usage) · [Performance](#performance) · [Troubleshooting](#troubleshooting)
+[Quick start](#quick-start) · [Features](#features) · [Usage](#usage) · [Performance](#performance) · [Troubleshooting](#troubleshooting)
 
 </div>
+
+> This README uses ASD-STE100 Simplified Technical English: short sentences, active voice and 1 instruction in each step.
+
+---
+
+## The interface
+
+<div align="center">
+
+![The Create page: the create panel on the left, the result on the right](assets/screens/create.png)
+
+</div>
+
+| Library | Settings | Phone |
+|:-------:|:--------:|:-----:|
+| ![The Library page](assets/screens/library.png) | ![The Settings page](assets/screens/settings.png) | ![The Create page on a phone](assets/screens/phone.png) |
 
 ---
 
@@ -34,13 +50,13 @@ FaceOff swaps faces in images, GIFs and videos on your own computer. It runs on 
 </div>
 
 <details>
-<summary>▶️ Demo videos — FaceOff vs DeepFaceLab, Basic vs Enhanced</summary>
+<summary>▶️ Demo videos: FaceOff and DeepFaceLab, basic and upscaled</summary>
 
-**FaceOff Img2MP4 vs DeepFaceLab** — FaceOff on the left, DeepFaceLab on the right
+**FaceOff Img2MP4 and DeepFaceLab.** FaceOff is on the left. DeepFaceLab is on the right.
 
 <https://github.com/thebiglaskowski/faceoff/assets/5170343/9f30932c-bfed-4dbe-9131-eaee92a854de>
 
-**Basic vs Enhanced (Real-ESRGAN)** — Basic on the left, Enhanced on the right
+**Basic and upscaled (Real-ESRGAN).** The basic result is on the left. The upscaled result is on the right.
 
 <https://github.com/thebiglaskowski/faceoff/assets/5170343/cd2eec67-2233-4813-ae16-5d3554c61884>
 
@@ -48,7 +64,7 @@ FaceOff swaps faces in images, GIFs and videos on your own computer. It runs on 
 
 </details>
 
-Read the write-up at [thebiglaskowski.com/blog/face-swapping-with-ai](https://thebiglaskowski.com/blog/face-swapping-with-ai/).
+Read the article at [thebiglaskowski.com/blog/face-swapping-with-ai](https://thebiglaskowski.com/blog/face-swapping-with-ai/).
 
 ---
 
@@ -57,56 +73,61 @@ Read the write-up at [thebiglaskowski.com/blog/face-swapping-with-ai](https://th
 <table>
 <tr>
 <td>🎭 <b>Image, GIF and video</b><br>Images (PNG, JPG, WEBP, BMP), animated GIFs and videos (MP4, MOV, MKV, WEBM, AVI, M4V). FaceOff keeps the audio. Videos have no length limit.</td>
-<td>🧬 <b>Sharper swap models</b><br>HyperSwap at 256 px is the default. You can also use GHOST, SimSwap (512 px), the original inswapper, or a DeepFaceLab DFM model of one person.</td>
+<td>🧭 <b>One screen</b><br>Select Image, GIF or Video. Add the face and the target. Push <b>Swap</b>. The result shows next to the panel, with a before and after slider.</td>
 </tr>
 <tr>
-<td>👥 <b>Multi-face swap</b><br>FaceOff scans the full video or GIF and shows each person one time. You click a source face, then the person that it replaces.</td>
-<td>🖼️ <b>Several source photos</b><br>The faces that you want can be in different photos. FaceOff puts all source faces in one numbered list.</td>
+<td>🧬 <b>Many swap models</b><br>HyperSwap 1A is the default (256 px). You can also use HyperSwap 1B and 1C, GHOST 3, SimSwap (512 px), the original inswapper, or a DeepFaceLab DFM model of 1 person.</td>
+<td>👥 <b>More than 1 face</b><br>FaceOff finds the people in the target. You select the face for each person, or "Keep" to not change that person. For a GIF or a video, FaceOff examines the full clip.</td>
 </tr>
 <tr>
 <td>✋ <b>Objects stay in front</b><br>Hair, hands, food, cups and microphones in front of the face stay visible. You select whose lips and teeth to keep.</td>
-<td>✨ <b>Face restoration</b><br>GFPGAN or CodeFormer after the swap. Restoration changes only the swapped area.</td>
+<td>✨ <b>Face repair</b><br>GFPGAN or CodeFormer after the swap. The repair changes only the swapped area.</td>
 </tr>
 <tr>
-<td>🔍 <b>Super-resolution</b><br>Real-ESRGAN (6 models), HAT / HAT-GAN and SwinIR / Swin2SR, with tiles for large frames.</td>
-<td>🖥️ <b>NVIDIA and Intel</b><br>CUDA with multi-GPU, TensorRT and NVDEC. Separate profiles for the Quadro P600 and the Intel Arc B580 (OpenVINO, PyTorch XPU, Quick Sync encode).</td>
+<td>🔍 <b>Upscale</b><br>Real-ESRGAN (6 models), HAT and SwinIR. Large frames are upscaled in tiles.</td>
+<td>🖥️ <b>NVIDIA and Intel</b><br>CUDA with more than 1 GPU, TensorRT and NVDEC. Profiles for the Quadro P600 and the Intel Arc B580 (OpenVINO, PyTorch XPU, Quick Sync encode).</td>
 </tr>
 <tr>
-<td>🌊 <b>Streaming pipeline</b><br>FaceOff reads, swaps and writes a video in small chunks. Memory use does not increase with the length of the video.</td>
-<td>🧠 <b>Memory-safe</b><br>FaceOff clears caches, uses smaller batches after an out-of-memory error, and limits the number of models in memory.</td>
+<td>🌊 <b>Video in parts</b><br>FaceOff reads, swaps and writes a video in small parts. The memory use does not increase with the length of the video.</td>
+<td>🧠 <b>Safe memory use</b><br>FaceOff releases memory, uses smaller batches when the GPU memory is full, and limits the number of models in memory.</td>
 </tr>
 <tr>
-<td>📱 <b>Use it from other devices</b><br>Open the UI from a phone or another computer on your network. You can set a password.</td>
-<td>⏻ <b>Shut down when done</b><br>One button stops FaceOff and frees the GPU memory. FaceOff also stops by itself after 30 minutes with no use.</td>
+<td>📱 <b>Phone and tablet</b><br>Open FaceOff from a phone or another computer on your network. The page changes its layout for small screens. You can set a password.</td>
+<td>⏻ <b>Restart and shut down</b><br>1 button restarts FaceOff or stops it and releases the GPU memory. FaceOff also stops by itself after 30 minutes without use.</td>
 </tr>
 <tr>
-<td>🔒 <b>Fully local</b><br>No cloud, no accounts, no telemetry. Your media stays on your computer.</td>
-<td>🎛️ <b>Everything configurable</b><br>All settings are in <code>config.yaml</code> and on the <b>Settings</b> tab. FaceOff makes the file with default values on the first start.</td>
+<td>🔒 <b>Local</b><br>No cloud and no account. Your files stay on your computer. See <a href="#privacy">Privacy</a> for the data that Gradio sends.</td>
+<td>🎛️ <b>All settings in 1 place</b><br>All settings are in <code>config.yaml</code> and on the <b>Settings</b> page. Each setting has a short help text. FaceOff makes the file with default values at the first start.</td>
 </tr>
 </table>
 
-📖 Deep dives: [CONFIG_README.md](CONFIG_README.md) (all settings) · [IMPROVEMENTS.md](IMPROVEMENTS.md) (implementation notes)
+📖 More information: [CONFIG_README.md](CONFIG_README.md) (all settings) · [IMPROVEMENTS.md](IMPROVEMENTS.md) (technical notes)
 
 ---
 
 ## Contents
 
 - [FaceOff](#faceoff)
+  - [The interface](#the-interface)
   - [Showcase](#showcase)
   - [Features](#features)
-  - [Contents](#contents)
   - [Requirements](#requirements)
-  - [Quick Start](#quick-start)
+  - [Quick start](#quick-start)
     - [Platform notes](#platform-notes)
   - [Usage](#usage)
     - [Swap a face](#swap-a-face)
-    - [Swap more than one face](#swap-more-than-one-face)
+    - [Swap more than 1 face](#swap-more-than-1-face)
     - [Select a swap model](#select-a-swap-model)
     - [Keep objects in front of the face](#keep-objects-in-front-of-the-face)
+    - [Upscale the result](#upscale-the-result)
+    - [Save and load your settings](#save-and-load-your-settings)
+    - [Find, download and delete results](#find-download-and-delete-results)
     - [Use FaceOff from another device](#use-faceoff-from-another-device)
-    - [Stop FaceOff](#stop-faceoff)
+    - [Restart or stop FaceOff](#restart-or-stop-faceoff)
+    - [Use the classic layout](#use-the-classic-layout)
   - [Performance](#performance)
   - [Configuration](#configuration)
+  - [Privacy](#privacy)
   - [Troubleshooting](#troubleshooting)
   - [Project structure](#project-structure)
   - [Version history](#version-history)
@@ -119,77 +140,75 @@ Read the write-up at [thebiglaskowski.com/blog/face-swapping-with-ai](https://th
 
 | Requirement | Notes |
 |-------------|-------|
-| **Python 3.12** | Required — 3.12 only. 3.11 and older pull a CUDA 12 ONNX Runtime build; 3.13 lacks NumPy 1.26 wheels. |
+| **Python 3.12** | Use only Python 3.12. Python 3.11 and older install an ONNX Runtime for CUDA 12. Python 3.13 has no NumPy 1.26 packages. |
 | **GPU** | An NVIDIA GPU with a current driver. For the Quadro P600 or the Intel Arc B580, use the profiles in [HARDWARE_PROFILES.md](HARDWARE_PROFILES.md). |
-| **FFmpeg** | Must be on `PATH`. FaceOff uses it to read and write videos and GIFs. |
-| **uv** | Dependency manager ([install](https://github.com/astral-sh/uv)) |
-| **Models** | `inswapper_128.onnx` and `models/buffalo_l/` (see [Quick Start](#quick-start)). The other swap models and the occlusion models download on first use. |
+| **FFmpeg** | FFmpeg must be on `PATH`. FaceOff uses it to read and write videos and GIFs. |
+| **uv** | The package manager ([install](https://github.com/astral-sh/uv)). |
+| **Models** | `inswapper_128.onnx` and `models/buffalo_l/` (see [Quick start](#quick-start)). The other swap models and the occlusion model download on first use. |
 
-> **VRAM:** 8 GB handles most workloads; 12 GB+ recommended for 4× enhancement at 1080p. HAT/SwinIR run on a single GPU (most free VRAM) to avoid multi-GPU CUDA races on WSL2.
+> **GPU memory:** 8 GB is sufficient for most jobs. For a 4× upscale of a 1080p video, use 12 GB or more. HAT and SwinIR use only 1 GPU: the GPU with the most free memory. This prevents errors with more than 1 GPU on WSL2.
 
 ---
 
-## Quick Start
+## Quick start
 
-For the opt-in Quadro P600 and Intel Arc B580 file-based profiles, see
-[HARDWARE_PROFILES.md](HARDWARE_PROFILES.md). Those use separate environments
-and hardware-specific setup scripts instead of the default CUDA-13 lockfile.
+For the Quadro P600 and Intel Arc B580 profiles, see [HARDWARE_PROFILES.md](HARDWARE_PROFILES.md). These profiles use their own environments and setup scripts.
 
 ```bash
 git clone https://github.com/znraznra/faceoff.git
 cd faceoff
 
-# Create env and install locked deps (PyTorch CUDA wheels included via pyproject.toml)
+# Make the environment and install the locked packages (PyTorch CUDA included)
 uv sync
 
-# Smoke-test the GPU stack (optional but recommended)
+# Optional: test the GPU stack
 uv run python scripts/verify_gpu_stack.py
 
-# Download models (not stored in this repo — fetched from upstream):
+# Download the required models (this repository does not contain them):
 uv run python scripts/download_models.py
-#   inswapper_128.onnx → project root (from Hugging Face)
-#   buffalo_l → models/buffalo_l/ (from the InsightFace release)
-# Manual fallback:
+#   inswapper_128.onnx goes to the project folder (from Hugging Face)
+#   buffalo_l goes to models/buffalo_l/ (from the InsightFace release)
+# If the script fails, download the files manually:
 #     https://huggingface.co/thebiglaskowski/inswapper_128.onnx
 #     https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip
 
 uv run python main.py
 ```
 
-The UI opens at **<http://127.0.0.1:7860/>**. FaceOff makes `config.yaml` with default values on the first start. To change a setting, edit the file or use the **Settings** tab, then restart FaceOff.
+Open **<http://127.0.0.1:7860/>** in a web browser. At the first start, FaceOff makes `config.yaml` with default values.
 
-> **First swap:** FaceOff downloads two models when you use them the first time. These are the default swap model (HyperSwap, approximately 400 MB) and the XSeg occlusion model (approximately 70 MB). FaceOff checks each download with a SHA-256 hash. The first swap is slow because of this. The next swaps are faster.
+> **First swap:** FaceOff downloads 2 models the first time it uses them: the default swap model (HyperSwap, approx. 400 MB) and the XSeg occlusion model (approx. 70 MB). FaceOff checks each download with a SHA-256 hash. Thus, the first swap is slow. The next swaps are faster.
 
-This fork is based on [thebiglaskowski/faceoff](https://github.com/thebiglaskowski/faceoff) 2.12.0.
+This fork starts from [thebiglaskowski/faceoff](https://github.com/thebiglaskowski/faceoff) 2.12.0.
 
 ### Platform notes
 
 <details>
 <summary><b>Linux / WSL2</b> (recommended)</summary>
 
-- Install system packages: `ffmpeg`, `libmagic1`, `gifsicle`, `build-essential`
-- WSL2 inherits Windows NVIDIA drivers — run `nvidia-smi` inside WSL to confirm
-- `torch.compile()` + Triton may give a 30–50% speedup on Linux for SwinIR
-- TensorRT: bundled in the venv via `uv sync`; `main.py` preloads the `.so` libs for ORT
-- If `libnvinfer.so.10` is missing, set `gpu.tensorrt_enabled: false` — the CUDA EP still works
+- Install these system packages: `ffmpeg`, `libmagic1`, `gifsicle`, `build-essential`.
+- WSL2 uses the NVIDIA driver of Windows. To make sure that it works, run `nvidia-smi` in WSL.
+- On Linux, `torch.compile()` with Triton can make SwinIR 30 % to 50 % faster.
+- `uv sync` installs TensorRT in the environment. `main.py` loads its libraries for ONNX Runtime.
+- If `libnvinfer.so.10` is missing, set `gpu.tensorrt_enabled: false`. The CUDA provider continues to work.
 
 </details>
 
 <details>
 <summary><b>Windows</b></summary>
 
-- Use **Developer PowerShell for VS 2022** (C++ build tools) if building `insightface` from source on Python 3.12
-- `python-magic-bin` is **not** needed on Linux; on Windows the lockfile may pull platform-specific packages via `uv sync`
-- Optional: `external/gifsicle/gifsicle.exe` for better GIF compression
+- To build `insightface` from source on Python 3.12, use **Developer PowerShell for VS 2022** (C++ build tools).
+- Linux does not need `python-magic-bin`. On Windows, `uv sync` can install packages for Windows only.
+- Optional: put `gifsicle.exe` in `external/gifsicle/` for smaller GIFs.
 
 </details>
 
 <details>
-<summary><b>Python 3.12 on any platform</b></summary>
+<summary><b>Python 3.12 on all platforms</b></summary>
 
-`basicsr` and `insightface` may need extra steps. The repo includes a **torchvision compatibility shim** in `main.py` for GFPGAN/RealESRGAN.
+`basicsr` and `insightface` can need more steps. `main.py` has a **torchvision compatibility fix** for GFPGAN and Real-ESRGAN.
 
-Python 3.12 is the only supported version — falling back to an older interpreter is not an option, because 3.11 and below resolve `onnxruntime-gpu` to a CUDA 12 build that no longer matches the CUDA 13 stack PyTorch installs. If `uv sync` fails building `insightface`, install C++ build tools (see the Windows section) rather than changing interpreter.
+Do not use an older Python. Python 3.11 and older install `onnxruntime-gpu` for CUDA 12. That version does not work with the CUDA 13 packages of PyTorch. If `uv sync` cannot build `insightface`, install the C++ build tools (see the Windows notes).
 
 ```bash
 uv venv --python 3.12 .venv
@@ -202,129 +221,137 @@ uv sync
 
 ## Usage
 
-The FaceOff UI has these tabs:
+The header of the page has these pages:
 
-| Tab | Use it to |
-|-----|-----------|
-| **Image** | Swap faces in one image. |
-| **GIF** | Swap faces in an animated GIF. |
-| **Video** | Swap faces in a video. FaceOff keeps the audio. |
-| **Gallery** | See, download and delete your results. |
-| **Models** | Download model files and clear the model cache. |
-| **Logs** | Read what FaceOff does, while it does it. |
-| **Settings** | Change the settings in `config.yaml`. |
+| Page | Use it to |
+|------|-----------|
+| **Create** | Swap faces in an image, a GIF or a video. |
+| **Library** | See, download and delete your results. |
+| **Models** | See which models are on your computer, and download models. |
+| **Settings** | Change the values in `config.yaml`. |
+| **Logs** | Read what FaceOff does, line by line. |
 
-Two words have a special meaning in this guide:
+On a phone or a narrow window, push the ☰ button to see these pages.
 
-- The **source** is the image with the face that you want to put in.
+Two words have a special meaning in this README:
+
+- The **face photo** (or source) is the photo with the face that you want to put in.
 - The **target** is the image, GIF or video that you want to change.
 
 ### Swap a face
 
-1. Open the **Image**, **GIF** or **Video** tab.
-2. Upload the source image in **Source Image**.
-3. Upload the target.
-4. Optional: select **Enable Enhancement** to make the result larger and sharper.
-5. Optional: select **Restore Faces** to clean up the face after the swap.
-6. Click **Swap Image**, **Swap GIF** or **Swap Video**.
-7. Wait for the result. FaceOff saves it in `outputs/` and shows it in the **Gallery** tab.
+1. Open the **Create** page.
+2. At the top of the panel, select **Image**, **GIF** or **Video**.
+3. Put the face photo in **Face**.
+4. Put the target in the box next to it.
+5. Optional: select a **Quality preset**. **Fast** is for tests. **Balanced** is good for most files. **Best** is slow and gives the most detail.
+6. Push **Swap**.
 
-If the target has more than one face, FaceOff puts the first source face on all of them. To select a source face for each person, use face mapping (see the next section).
+A bar on the result shows each step and the time that remains. The result then shows in the large area. For an image, move the slider to compare the result with the original. The results of this session show in a row below.
 
-> **Note:** Enhancement can make a video job approximately 10 times longer. Do not enable it for a quick test. For video, keep `streaming.video_face_enhance: false` (the default) to make enhancement faster.
+FaceOff saves each result in `outputs/`. The **Library** page shows all results.
 
-### Swap more than one face
+To stop a swap, push **■** next to **Swap**. FaceOff stops at the next safe point and deletes the partial result.
 
-Use face mapping when the target shows two or more people. A mapping tells FaceOff which source face replaces which target person. FaceOff does not change the people that you do not map.
+> **Note:** An upscale can make a video job approx. 10 times longer. Do not use an upscale for a quick test.
 
-FaceOff gives each face a number. Source faces are "Source Face 0", "Source Face 1" and so on. Target people are "Target Face 0", "Target Face 1" and so on.
+The settings below the quality preset are in 4 sections: **Swap**, **Face**, **Output** and **Advanced**. Each setting has a short help text below its name. If you change a setting, the quality preset changes to **Custom**.
 
-To map faces:
+### Swap more than 1 face
 
-1. Upload the source image.
-2. If the faces that you want are in different photos, upload the other photos in **More Source Images**. You can add up to 16 photos.
-3. Upload the target.
-4. Open **Face Mapping (Multi-Face Swap)**.
-5. Click **Detect Faces**.
-6. In the source gallery, click a source face.
-7. In the target gallery, click the person that this source face replaces. FaceOff adds the mapping to **Current Mappings**.
-8. Do steps 6 and 7 again for each person that you want to change.
-9. Click the swap button.
+If the target shows 2 or more people, FaceOff shows **Who goes where**. Each person has a picture and a list. In the list, select the face for that person. Select **Keep** to not change that person.
 
-You can also select the two faces in the dropdowns, then click **Add Mapping**. To remove all mappings, click **Clear All Mappings**.
+If all people get **Face 1**, FaceOff swaps all faces with face 1. This is the default.
 
-> **Note:** If you map a target person again, the new source face replaces the old one.
+To use more than 1 face:
 
-> **Note:** If you change the source image or the photos in **More Source Images**, FaceOff removes all mappings, because the face numbers change. Click **Detect Faces** again, then make the mappings again.
+1. Put all face photos in **Face**. You can add up to 17 photos. A photo can show more than 1 face.
+2. FaceOff numbers each face that it finds. The numbers show below the photos.
+3. Put the target in the box next to **Face**.
+4. For a GIF or a video, push **Find people**. FaceOff examines the full clip. For an image, FaceOff finds the people automatically.
+5. In **Who goes where**, select a face for each person.
+6. Push **Swap**.
 
-#### How FaceOff finds the people in a video or GIF
+> **Note:** If you change the face photos, FaceOff numbers the faces again. Make sure that each person has the correct face before you push **Swap**.
 
-For a video or a GIF, **Detect Faces** examines the full clip, not only the first frame. FaceOff takes approximately two frames for each second of the clip (12 frames minimum, 240 maximum). It then puts the faces that look the same into one group. Each group is one person.
+#### How FaceOff finds the people in a GIF or a video
 
-The target gallery shows one picture for each person. The caption shows how much of the clip shows that person and when that person first appears. Example: "Target Face 1 · on screen 40% · first seen 0:03".
+**Find people** examines the full clip, not only the first frame. FaceOff takes approx. 2 frames from each second of the clip (12 frames minimum, 240 frames maximum). It puts the faces that look the same into 1 group. Each group is 1 person.
 
-During the swap, FaceOff compares each face in each frame with the people from the scan. Because of this, a mapping stays on the correct person when people move, change places, or come into view late in the clip. Sometimes a person turns the head, and for a short time the face is hard to recognize. FaceOff then keeps the mapping on the face at the same position.
+During the swap, FaceOff compares each face in each frame with the people from the scan. Thus, the face stays on the correct person when people move, change places or come into view late. If a person turns the head and FaceOff cannot recognize the face for a short time, FaceOff keeps the face at the same position.
 
-The scan takes some seconds for a short clip and longer for a long clip. A progress bar shows how many frames FaceOff examined.
+If 1 person shows 2 times, or 2 people show as 1, change **Person grouping** in the **Advanced** section. Then push **Find people** again.
 
 ### Select a swap model
 
-The swap model makes the new face. You select it on the **Settings** tab.
-
-1. Open the **Settings** tab.
-2. Open **Face Detection**.
-3. In **Swap model**, select a model from the table below.
-4. Click **Save settings**.
-
-FaceOff uses the new model for the next swap.
+The swap model makes the new face. Select it in the **Swap** section of the Create page. A card below the list shows the resolution, the download size and 4 ratings: Detail, Likeness, Skin and Speed.
 
 | Model | Result |
 |-------|--------|
-| `hyperswap_1a_256` (default) | 256 px. Sharp. Follows the light on the target face. |
-| `hyperswap_1b_256`, `hyperswap_1c_256` | 256 px. Keep more of the source face, for example skin tone and lip shape. |
-| `ghost_3_256` | 256 px. Strong likeness, but the skin is rougher. |
-| `simswap_unofficial_512` | 512 px. Very sharp, but it can change the skin colour. |
-| `inswapper_128` | The original 128 px model. The face is softer. |
-| `dfm` | A DeepFaceLab model that you trained on one person. Set the file in **DFM model file**. This model does not use the face in the source photo. |
+| HyperSwap 1A (default) | 256 px. Clean, natural skin and a good likeness. Use it for most files. |
+| HyperSwap 1B | 256 px. Keeps more of the skin tone and lips from the face photo. |
+| HyperSwap 1C | 256 px. The strongest likeness of the HyperSwap models. |
+| GHOST 3 | 256 px. A strong likeness, but the skin can look rough. |
+| SimSwap 512 | 512 px. The most detail, but the skin colour can change a little. |
+| inswapper 128 | The original 128 px model. The fastest. Large faces can look soft. |
+| DeepFaceLab (DFM) | A model that you trained on 1 person. Select the .dfm file below the list. This model does not use the face photo. |
 
-No model changes the head shape, jaw, ears or hairline. These always stay the same as in the target.
+No model changes the shape of the head, the jaw, the ears or the hairline. These stay the same as in the target.
 
-For faces that are much larger than the model size, set **Swap pixel boost** to 2, 3 or 4. This makes the eyes, lips and teeth sharper. Each step makes the swap slower: 2 does 4 times the work, 3 does 9 times the work. Pixel boost does not help small faces.
+For faces that are much larger than the model resolution, set **Detail boost** to 2, 3 or 4. This makes the eyes, lips and teeth sharper. The time increases by N × N: 2 is 4 times the work, 3 is 9 times the work. Detail boost does not help small faces.
 
-> **Note:** FaceOff downloads each model the first time that you use it, to `models/swapper/`. Each model has its own license, and some of these licenses limit how you can use the model. Read [NOTICE](NOTICE) before you use a model for more than personal tests.
+> **Note:** FaceOff downloads each model to `models/swapper/` the first time you use it. Each model has its own license. Some licenses limit how you can use the model. Read [NOTICE](NOTICE) before you use a model for more than personal tests.
 
 ### Keep objects in front of the face
 
-When something is in front of the target face, FaceOff keeps it. Examples are hair, hands, food, cups and microphones. Two models find the parts of the face that you can see: BiSeNet and XSeg. FaceOff changes only those parts. This function is on by default.
+FaceOff keeps the objects that are in front of the target face, for example hair, hands, food, cups and microphones. 2 models find the parts of the face that you can see: BiSeNet (face parsing) and XSeg. FaceOff changes only those parts. This function is on by default.
 
-You can also select whose mouth you see in the result. Open **Settings**, then **Face Detection**, then set **Mouth (lips, teeth)**:
+Open the **Face** section of the Create page:
 
-| Value | Result |
-|-------|--------|
-| `source` (default) | The lips come from the source face. If the source photo shows teeth, FaceOff puts those teeth into the mouth. If not, the target keeps its own teeth. Food and spoons at the mouth stay. |
-| `full` | The target keeps its full mouth: lips, teeth, tongue and anything at the mouth. |
-| `auto` | The target keeps its full mouth only when the mouth is open or something touches it. |
-| `inner` | The target keeps its teeth and tongue. The lips come from the source face. |
+| Setting | Values |
+|---------|--------|
+| **Keep objects in front of the face** | Off: FaceOff puts the new face over all of the face area, also over hair and hands. |
+| **Object detection** | **Face parsing + XSeg** also finds microphones, hands and food at the mouth. **Face parsing** uses BiSeNet only. |
+| **Mouth** | **From face photo** (default): the lips from the swap, and the teeth from the face photo if they show. **Keep target mouth**: the lips, teeth and tongue of the target. **Auto**: the mouth of the target only when it is open or covered. **Keep target teeth**: the teeth and tongue of the target, the lips from the swap. **Swap whole mouth**: the swap model draws all of the mouth. |
+| **Face repair** | **GFPGAN** or **CodeFormer** after the swap. The repair follows the same mask. It does not paint over the objects in front of the face. |
 
-Other settings in the same section:
+For a GIF or a video, the **Output** section also has **Steady edges**. It stops flicker at the hair edge. The default is 0.3. Do not use values above 0.6, because the mask can then lag.
 
-- **Occlusion mask**: clear it to paste the full face area, also over hair and hands.
-- **Occluder model**: `xseg` also finds microphones, hands and food at the mouth. `none` uses BiSeNet only.
-- **Keep original teeth and tongue**: clear it to let the swap model draw the full mouth. FaceOff then ignores the **Mouth** setting.
-- **Occlusion mask smoothing**: for videos and GIFs. It stops hair edges from flickering. The default is 0.3. Do not use values above 0.6, because the flicker then increases again.
+### Upscale the result
 
-Face restoration (GFPGAN or CodeFormer) follows the same mask. It does not paint over the objects in front of the face.
+1. Open the **Output** section of the Create page.
+2. In **Upscale**, select **Real-ESRGAN**, **SwinIR** or **HAT**.
+3. Select the **Upscale model** and the **Scale**.
+
+Real-ESRGAN is the fastest. HAT gives the most detail, but it is the slowest and uses the most GPU memory. If the GPU memory is full, set a smaller **Tile size**.
+
+### Save and load your settings
+
+1. Open the **Advanced** section of the Create page.
+2. In **Save these settings as**, type a name.
+3. Push **Save**.
+
+To use the settings again, select the name in **Saved presets** and push **Load**. Presets from the classic layout also load.
+
+### Find, download and delete results
+
+1. Open the **Library** page.
+2. Select **Images**, **GIFs** or **Videos**.
+3. Select a result. The panel on the right shows the result and the settings that made it.
+4. Push **Download** to save a copy, or push **Delete** two times to delete it.
+
+**Delete all** also asks for a second push. It deletes all results of the selected type.
 
 ### Use FaceOff from another device
 
 FaceOff accepts connections from other devices on your network by default. You can use it from a phone, a tablet or another computer.
 
-> **Warning:** Without a password, all persons on your network can use FaceOff. They can start swaps, delete files in the gallery, and shut down FaceOff. Set a password if other persons use your network.
+> **Warning:** Without a password, all people on your network can use FaceOff. They can start swaps, delete results, and restart or stop FaceOff. Set a password if other people use your network.
 
 To use FaceOff from another device:
 
 1. Start FaceOff.
-2. Find the line that starts with `LAN access:` in the log. This line shows the address, for example `http://192.168.1.20:7860`.
+2. In the log, find the line that starts with `LAN access:`. This line shows the address, for example `http://192.168.1.20:7860`.
 3. On the other device, open this address in a web browser.
 
 To set a password, set it in the environment before you start FaceOff:
@@ -335,73 +362,75 @@ FACEOFF_UI_PASSWORD='choose-one' uv run python main.py
 
 The user name is `faceoff`. To use a different user name, also set `FACEOFF_UI_USER`. Do not write the password in `config.yaml`.
 
-To use FaceOff only on this computer, set `ui.server_name` to `"127.0.0.1"` in `config.yaml`, then restart FaceOff.
+To use FaceOff only on this computer, set `ui.server_name` to `"127.0.0.1"` in `config.yaml`. Then restart FaceOff.
 
-### Stop FaceOff
+### Restart or stop FaceOff
 
-FaceOff keeps its models in the GPU memory while it runs. Stop FaceOff when you do not use it, so that other programs can use that memory.
+FaceOff keeps its models in the GPU memory while it runs. Stop FaceOff when you do not use it. Then other programs can use that memory.
 
-> **Caution:** If a swap is in progress when you stop FaceOff, the swap stops and you lose its result. FaceOff shows a warning before it stops.
+> **Caution:** If a swap runs when you restart or stop FaceOff, the swap stops and you lose its result. FaceOff shows a warning first.
 
-To stop FaceOff from the UI:
+1. Push **⏻** at the top right of the page.
+2. Push **Restart** or **Shut down**.
 
-1. Go to the bottom of the page.
-2. Open **Shut Down FaceOff**.
-3. Click **Shut Down FaceOff**.
-4. Click **Yes, shut down**.
+**Restart** stops FaceOff and starts it again with the same command. Use it when FaceOff stops working or shows the same error again and again. The page loads again when FaceOff is ready. This can take up to 1 minute.
 
-FaceOff stops after approximately two seconds. The page then shows a message. You can close the browser tab.
+> **Note:** Restart works when a swap hangs or a GPU error repeats. It cannot help if the full FaceOff process freezes, because the page cannot reach the server. Then stop the process in the terminal or in the task manager. After a restart, Ctrl+C in the start terminal does not stop FaceOff. Use **Shut down** instead.
+
+**Shut down** stops FaceOff after approx. 2 seconds. You can then close the browser tab.
 
 You can also stop FaceOff with Ctrl+C in the terminal where it runs. On Linux, you can add FaceOff to the app menu (see [HARDWARE_PROFILES.md](HARDWARE_PROFILES.md)). Then you can also use **Stop FaceOff** in the menu of the FaceOff icon.
 
 #### Automatic shutdown
 
-FaceOff also stops by itself when nobody uses it for 30 minutes. A click, an upload or a change in the page counts as use. An open browser tab that nobody uses does not count.
+FaceOff stops by itself when nobody uses it for 30 minutes. A click, an upload or a change on the page counts as use. An open browser tab that nobody uses does not count.
 
-FaceOff does not stop while a swap or a face scan is in progress. The 30 minutes start when that work ends.
+FaceOff does not stop during a swap or a scan. The 30 minutes start when that work ends.
 
-To change the time, set **Auto shut down after idle minutes** on the **Settings** tab, or `ui.idle_shutdown_minutes` in `config.yaml`. Set it to `0` to turn off the automatic shutdown. Restart FaceOff to use the new value.
+To change the time, set **ui.idle_shutdown_minutes** on the **Settings** page or in `config.yaml`. Set it to `0` to turn off the automatic shutdown. Restart FaceOff to apply the new value.
 
-To start FaceOff again, use the same command or menu entry that you used before.
+### Use the classic layout
+
+The classic layout has separate Image, GIF and Video tabs. To use it, set `ui.layout` to `classic` on the **Settings** page or in `config.yaml`. Then restart FaceOff. To go back, set `ui.layout` to `studio`.
 
 ---
 
 ## Performance
 
-Times vary by resolution, GPU count, TensorRT availability, and scene complexity. Rough guides for **1080p, 30 fps**:
+The time changes with the resolution, the number of GPUs, TensorRT and the scene. These are approximate times for **1080p, 30 fps** on NVIDIA GPUs:
 
 | Clip | Frames | Swap only (1–2 GPUs) | + Real-ESRGAN 4× | + HAT 4× |
 |------|--------|----------------------|------------------|----------|
-| 10 s | 300 | ~1–2 min | ~10–20 min | ~15–25 min |
-| 15 s | 450 | ~1.5–3 min | ~15–30 min | ~20–35 min |
+| 10 s | 300 | approx. 1–2 min | approx. 10–20 min | approx. 15–25 min |
+| 15 s | 450 | approx. 1.5–3 min | approx. 15–30 min | approx. 20–35 min |
 
 <details>
-<summary><b>"Is 27+ minutes normal for a 15-second clip?"</b></summary>
+<summary><b>"Is a 15-second clip in 27 minutes normal?"</b></summary>
 
-- **With enhancement enabled (HAT or 4× ESRGAN):** Yes. ~450 frames at ~3–4 s/frame ≈ 22–30 minutes is typical on a single enhancement GPU.
-- **Swap only, no enhancement:** No. Expect roughly **2–3 minutes** on dual GPUs. If you see 27 minutes without enhancement, check logs for accidental enhance-on, very high resolution, or CPU fallback.
+- **With an upscale (HAT or 4× Real-ESRGAN):** Yes. 450 frames at approx. 3–4 s for each frame is approx. 22–30 minutes on 1 GPU.
+- **Swap only, no upscale:** No. Expect approx. **2–3 minutes** on 2 GPUs. If a swap without upscale takes 27 minutes, examine the log. Look for an upscale that is on by mistake, a very high resolution, or the CPU in place of the GPU.
 
-Check the Terminal tab or `app.log` for lines like `Enhancement enabled` and the model name. Wave 3 frame retention reduces H2D overhead for swapping but does not speed up enhancement much.
+On the **Logs** page or in `app.log`, find lines like `Enhancement enabled` and the model name.
 
 </details>
 
 <details>
-<summary><b>Tuning for speed</b></summary>
+<summary><b>Make it faster</b></summary>
 
 ```yaml
 gpu:
-  batch_size: 8                    # Raise if VRAM allows; auto-reduces on OOM
-  frame_retention_enabled: true    # Wave 3 — keep on unless debugging
+  batch_size: 8                    # Increase it if the GPU memory permits. It decreases by itself when the memory is full.
+  frame_retention_enabled: true    # NVIDIA only. Keep it on.
 
 enhancement:
-  multi_gpu_enabled: false         # HAT/SwinIR always single-GPU anyway
+  multi_gpu_enabled: false         # HAT and SwinIR always use 1 GPU.
 
 streaming:
   chunk_size: 32
-  video_face_enhance: false        # Faster video enhance path
+  video_face_enhance: false        # Keep it off. Use Face repair in place of it.
 ```
 
-Use `RealESRGAN_x2plus` or `default_outscale: 2` for faster, lighter upscaling.
+For a faster upscale, use `RealESRGAN_x2plus` or a 2× scale.
 
 </details>
 
@@ -409,11 +438,11 @@ Use `RealESRGAN_x2plus` or `default_outscale: 2` for faster, lighter upscaling.
 
 ## Configuration
 
-All settings are in `config.yaml`. You can also change most of them on the **Settings** tab. These are the settings that most users change:
+All settings are in `config.yaml`. You can also change them on the **Settings** page. Each setting there has a help text. These are the settings that most users change:
 
 ```yaml
 face_detection:
-  swap_model: hyperswap_1a_256   # Which model makes the new face
+  swap_model: hyperswap_1a_256   # The model that makes the new face
   swap_pixel_boost: 1            # 2-4 = sharper large faces, but slower
   occlusion_mask: true           # Keep hair, hands and food in front of the face
   occluder_model: xseg           # Also find microphones and hands at the mouth
@@ -421,45 +450,62 @@ face_detection:
 
 gpu:
   batch_size: 8
-  tensorrt_enabled: true
-  frame_retention_enabled: true   # Wave 3: chunk GPU upload + swap IoBinding
+  tensorrt_enabled: true         # NVIDIA only
 
 streaming:
   enabled: true
   chunk_size: 32
-  hwaccel_decode: true
-  nvenc_encode: true
+  hwaccel_decode: true           # NVIDIA only
+  nvenc_encode: true             # NVIDIA only
 
 ui:
   server_name: "0.0.0.0"         # "127.0.0.1" = this computer only
   idle_shutdown_minutes: 30      # 0 = never stop by itself
+  layout: "studio"               # "classic" = the Image, GIF and Video tabs
 ```
+
+The settings on the Create page (swap model, mouth, objects, detail boost) apply only to the next swap. They do not change `config.yaml`. The **Settings** page saves the default values.
 
 Full reference: [CONFIG_README.md](CONFIG_README.md)
 
 ---
 
-## Troubleshooting
+## Privacy
 
-| Issue | What to try |
-|-------|-------------|
-| Missing models on startup | Models tab → Download, or run `scripts/download_models.py` |
-| CUDA OOM | Lower `gpu.batch_size`, use an x2 model, shorter clips |
-| TensorRT / `libnvinfer` errors | `uv sync`, run `scripts/verify_gpu_stack.py`, or disable `gpu.tensorrt_enabled` |
-| No faces detected | Better lighting, higher-res input, check `models/buffalo_l/`, lower `face_detection.confidence_threshold` |
-| Silent video output | Confirm input has audio; FFmpeg on `PATH` |
-| Enhancement skipped | Check `app.log`; verify `realesrgan` installed; try an x2 model |
-| WSL2 Gradio reload issues | Raise `fs.inotify.max_user_watches` (see [WSL docs](https://learn.microsoft.com/en-us/windows/wsl/compare-versions)) |
-| FaceOff stopped by itself | Nobody used it for 30 minutes. Start it again. To change the time, set `ui.idle_shutdown_minutes` (`0` = never). |
-| **Detect Faces** shows one person two times, or two people as one | On **Settings** → **Face Detection**, change **Video/GIF people grouping** (default 0.42). If one person shows two times, make it higher. If two people show as one, make it lower. Click **Save settings**, then click **Detect Faces** again. |
-| A mapped person is not swapped in some frames | In those frames the face is turned far away, covered, or very small. Lower `face_detection.confidence_threshold`, or use a clip where the face is easier to see. |
-| A hand or a microphone is covered by the new face | Make sure that `occlusion_mask: true` and `occluder_model: xseg`. If the XSeg download failed, the log shows a warning and FaceOff uses BiSeNet only. |
-| The teeth look blurry | Use `mouth_retention: source` with a source photo that shows the teeth, or `full` to keep the target's teeth. For large faces, set `swap_pixel_boost: 2`. |
-| A phone or another computer cannot open the UI | Make sure that `ui.server_name` is `"0.0.0.0"`. Make sure that your firewall lets other devices connect to port 7860. Use the `LAN access:` address from the log. |
+FaceOff does not send your images, GIFs or videos to a server. It does not need an account.
+
+Gradio, the library of the user interface, sends usage data when FaceOff starts. It sends a version check to `api.gradio.app` and usage statistics to `huggingface.co`. These do not contain your files. To stop them, start FaceOff with `GRADIO_ANALYTICS_ENABLED=False`:
 
 ```bash
-uv sync                    # Reinstall deps
-uv run pytest tests/ -v    # Full test suite
+GRADIO_ANALYTICS_ENABLED=False uv run python main.py
+```
+
+This setting does not stop the model downloads. FaceOff downloads models with its own code.
+
+---
+
+## Troubleshooting
+
+| Problem | What to do |
+|---------|------------|
+| Models are missing at start | Open **Models** and push **Download**, or run `scripts/download_models.py`. |
+| The GPU memory is full (out of memory) | Decrease `gpu.batch_size`. Use a 2× upscale model. Use a shorter clip. |
+| TensorRT or `libnvinfer` errors | Run `uv sync`. Run `scripts/verify_gpu_stack.py`. Or set `gpu.tensorrt_enabled: false`. |
+| FaceOff finds no face | Use a photo with better light or a higher resolution. Make sure that `models/buffalo_l/` exists. Decrease **Face detection confidence** in the **Advanced** section. |
+| The video has no sound | Make sure that the target has sound. Make sure that FFmpeg is on `PATH`. |
+| FaceOff does not upscale | Examine `app.log`. Make sure that `realesrgan` is installed. Use a 2× model. |
+| Gradio reload problems on WSL2 | Increase `fs.inotify.max_user_watches` (see the [WSL documentation](https://learn.microsoft.com/en-us/windows/wsl/compare-versions)). |
+| FaceOff stopped by itself | Nobody used it for 30 minutes. Start it again. To change the time, set `ui.idle_shutdown_minutes` (`0` = never). |
+| FaceOff stops working or shows the same error again | Push **⏻**, then **Restart**. |
+| **Find people** shows 1 person 2 times, or 2 people as 1 | Change **Person grouping** in the **Advanced** section (default 0.42). If 1 person shows 2 times, increase it. If 2 people show as 1, decrease it. Then push **Find people** again. |
+| FaceOff does not swap a person in some frames | In those frames, the face is turned far away, covered or very small. Decrease **Face detection confidence**, or use a clip where the face is easier to see. |
+| The new face covers a hand or a microphone | Turn on **Keep objects in front of the face** and select **Face parsing + XSeg**. If the XSeg download failed, the log shows a warning. FaceOff then uses face parsing only. |
+| The teeth look blurred | Use **Mouth: From face photo** with a face photo that shows the teeth. Or use **Keep target mouth**. For large faces, set **Detail boost** to 2. |
+| A phone or another computer cannot open FaceOff | Make sure that `ui.server_name` is `"0.0.0.0"`. Make sure that your firewall lets other devices connect to port 7860. Use the `LAN access:` address from the log. |
+
+```bash
+uv sync                    # Install the packages again
+uv run pytest tests/ -v    # Run all tests
 ```
 
 ---
@@ -467,49 +513,54 @@ uv run pytest tests/ -v    # Full test suite
 ## Project structure
 
 <details>
-<summary>Directory layout</summary>
+<summary>Folders and files</summary>
 
 ```text
 faceoff/
-├── main.py                      # Entry point, torchvision shim, TensorRT preload
-├── config.yaml                  # User-editable settings
-├── pyproject.toml / uv.lock     # Dependencies — use `uv sync`
+├── main.py                      # Start point, torchvision fix, TensorRT preload
+├── config.yaml                  # The settings that you can change
+├── pyproject.toml / uv.lock     # The packages: use `uv sync`
 │
 ├── profiles/                    # p600.yaml, b580.yaml hardware profiles
 │
 ├── core/
-│   ├── model_pool.py            # Per-GPU ONNX sessions, swap IoBinding
-│   ├── gpu_frame.py             # ChunkFrameBuffer (Wave 3)
-│   ├── face_processor.py        # Detection, tracking, mapping
-│   ├── face_identity.py         # Whole-clip people scan, per-frame matching
-│   ├── hyperswap.py             # HyperSwap / GHOST / SimSwap swappers, pixel boost
+│   ├── model_pool.py            # ONNX sessions for each GPU
+│   ├── gpu_frame.py             # Frame buffer on the GPU
+│   ├── face_processor.py        # Detection, tracking, face mapping
+│   ├── face_identity.py         # People scan of a full clip, match in each frame
+│   ├── hyperswap.py             # HyperSwap, GHOST and SimSwap models, detail boost
 │   ├── dfm_swapper.py           # DeepFaceLab DFM models
-│   ├── face_occlusion.py        # BiSeNet + XSeg masks, mouth handling
-│   ├── mouth_transplant.py      # Source teeth into the swapped mouth
-│   └── media_processor.py       # Swap facade
+│   ├── face_occlusion.py        # BiSeNet and XSeg masks, mouth
+│   ├── mouth_transplant.py      # Teeth from the face photo into the swapped mouth
+│   └── media_processor.py       # Swap interface
 │
 ├── processing/
-│   ├── orchestrator.py          # process_media(): single entry
-│   ├── streaming_media.py       # Chunked video/GIF pipeline
-│   ├── frame_batch.py           # Multi-GPU batching + GPU buffers
-│   ├── source_faces.py          # Source faces from one or more photos
-│   ├── gpu_scheduler.py         # VRAM-aware assignment
-│   ├── in_memory_enhancement.py # HAT / ESRGAN / SwinIR in RAM
-│   └── image_processing.py      # Single-image path
+│   ├── orchestrator.py          # process_media(): the one start point of a job
+│   ├── streaming_media.py       # Video and GIF in parts
+│   ├── frame_batch.py           # Batches on more than 1 GPU
+│   ├── source_faces.py          # Faces from 1 or more photos
+│   ├── gpu_scheduler.py         # GPU selection by free memory
+│   ├── in_memory_enhancement.py # HAT, Real-ESRGAN, SwinIR in memory
+│   └── image_processing.py      # Image jobs
 │
-├── ui/                          # Gradio app, tabs, handlers, shut-down button
+├── ui/
+│   ├── studio_app.py            # Studio layout: Create page, header, restart
+│   ├── studio_pages.py          # Library, Models, Settings and Logs pages
+│   ├── studio_theme.py          # Studio colours and layout (CSS)
+│   ├── settings_help.py         # Help text of all settings (ASD-STE100)
+│   └── app.py, components/      # Classic layout
 ├── utils/
-│   ├── hardware_backend.py      # CUDA / OpenVINO provider selection
+│   ├── hardware_backend.py      # CUDA or OpenVINO provider selection
 │   ├── torch_device.py          # CUDA or Intel XPU for PyTorch models
 │   ├── lan_access.py            # Network access and optional login
-│   ├── server_lifecycle.py      # Shut down and idle auto-shutdown
+│   ├── server_lifecycle.py      # Restart, shut down, automatic shutdown
 │   └── ...                      # config, video_io, memory, logging
-├── tests/                       # 599 pytest tests
+├── tests/                       # 639 pytest tests
 └── scripts/
-    ├── download_models.py       # Fetch weights from upstream (not in repo)
-    ├── verify_gpu_stack.py      # GPU smoke test
-    ├── setup-hardware.sh/.ps1   # Build a P600 or B580 environment
-    ├── run-hardware.sh/.ps1     # Run, verify or start the UI on a profile
+    ├── download_models.py       # Download the models (not in this repository)
+    ├── verify_gpu_stack.py      # GPU test
+    ├── setup-hardware.sh/.ps1   # Make a P600 or B580 environment
+    ├── run-hardware.sh/.ps1     # Run, test or start the UI on a profile
     └── install-desktop.sh       # Linux app-menu entry (start, stop, log)
 ```
 
@@ -519,49 +570,49 @@ faceoff/
 
 ## Version history
 
-**Unreleased (this fork)**
+**Not released (this fork)**
 
-- **More swap models**: HyperSwap 1a/1b/1c (256 px, new default), GHOST 3, SimSwap 512 and DeepFaceLab DFM models. Optional pixel boost for large faces
-- **Objects stay in front of the face**: BiSeNet and XSeg masks keep hair, hands, food and microphones. You select whose mouth to keep, including the source's own teeth
-- **Multi-face swap scans the full video or GIF**: one entry for each person, and mappings follow the person in every frame
-- **Several source photos** for one multi-face swap
-- **Quadro P600 and Intel Arc B580 profiles** on Windows and Linux (OpenVINO, PyTorch XPU, Quick Sync encode), with a Linux app-menu launcher
-- **Network access** from other devices, with an optional password
-- **Shut Down button** and automatic shutdown after 30 idle minutes
-- No length limit for videos and no frame limit for GIFs
+- **New studio layout** (default): 1 screen with the create panel and the result. Image, GIF and Video in 1 panel, a before and after slider, live progress, and help text for each setting. Library, Models, Settings and Logs pages in the same look. A layout for phones with a ☰ menu. The classic layout stays available (`ui.layout: classic`).
+- **Restart button** next to Shut down.
+- **More swap models**: HyperSwap 1A/1B/1C (256 px, new default), GHOST 3, SimSwap 512 and DeepFaceLab DFM models. Optional detail boost for large faces.
+- **Objects stay in front of the face**: BiSeNet and XSeg masks keep hair, hands, food and microphones. You select whose mouth to keep, also the teeth of the face photo.
+- **More than 1 face in a GIF or a video**: FaceOff scans the full clip, and the faces follow each person in each frame.
+- **More than 1 face photo** for 1 swap.
+- **Quadro P600 and Intel Arc B580 profiles** on Windows and Linux (OpenVINO, PyTorch XPU, Quick Sync encode), with a Linux app-menu entry.
+- **Network access** from other devices, with an optional password.
+- **Shut down button** and automatic shutdown after 30 minutes without use.
+- No length limit for videos and no frame limit for GIFs.
 
-**v2.12.0 — Wave 5 NVDEC**
+**v2.12.0: NVDEC with PyNvVideoCodec**
 
-- **PyNvVideoCodec decode** (`streaming.nvcodec_decode`): `SimpleDecoder` NVDEC path for video via `pynvvideocodec`
-- Auto workload profiles enable NVCodec for video jobs; FFmpeg CUDA hwaccel remains the fallback
-- Pinned decode buffers work with both backends via `open_streaming_reader()`
+- **PyNvVideoCodec decode** (`streaming.nvcodec_decode`): NVDEC video decode with `pynvvideocodec`.
+- The automatic workload profiles use it for video jobs. FFmpeg CUDA decode stays as the fallback.
 
 <details>
-<summary>Earlier releases</summary>
+<summary>Older releases</summary>
 
-**v2.11.0 — Wave 4 Auto Workloads**
+**v2.11.0: automatic workloads**
 
-- **Automatic workload profiles** (`gpu.auto_workload_tune`): swap-only, HAT/RealESRGAN/SwinIR chains, restore-faces, face-mapping paths pick chunk size and GPU flags per job
-- **RealESRGAN GPU enhancement chain** — frames stay on GPU through swap → enhance → single D2H
-- Logs show the profile name at job start (e.g. `stream_swap_only`, `stream_hat_chain`)
+- **Automatic workload profiles** (`gpu.auto_workload_tune`): each job gets its own part size and GPU settings (swap only, upscale, face repair, face mapping).
+- **Real-ESRGAN on the GPU from start to end**: frames stay on the GPU from swap to upscale.
+- The log shows the profile name when a job starts (for example `stream_swap_only`).
 
-**v2.10.0 — Wave 3 Complete**
+**v2.10.0**
 
-- **Wave 3 phase 3**: GPU detection (`gpu.detection_on_gpu`), NVDEC + pinned decode (`streaming.zero_copy_enabled`), GPU HAT enhancement chain (`gpu.enhancement_chain_enabled`)
+- Face detection on the GPU (`gpu.detection_on_gpu`), NVDEC with pinned buffers (`streaming.zero_copy_enabled`), HAT upscale on the GPU (`gpu.enhancement_chain_enabled`).
 
-**v2.9.0 — Streaming & Wave 3 (phases 1–2)**
+**v2.9.0: video in parts**
 
-- **Streaming pipeline** replaces legacy `async_pipeline.py` for video/GIF
-- **Wave 3 phase 1**: `ChunkFrameBuffer` + swapper ORT IoBinding (`gpu.frame_retention_enabled`)
-- **HAT stability**: Serialized load, single-GPU inference for HAT/SwinIR
-- **Face detection rebind** after VRAM release in the model pool
-- **uv** as the primary package manager; `pyproject.toml` + `uv.lock`
-- **316+ tests**; FFmpeg-native decode/encode (moviepy removed)
+- **Video in parts** for video and GIF. It replaces `async_pipeline.py`.
+- Frames go to the GPU 1 time for each part (`gpu.frame_retention_enabled`).
+- **HAT stability**: HAT loads 1 model at a time and uses 1 GPU.
+- **uv** is the package manager (`pyproject.toml` and `uv.lock`).
+- FFmpeg reads and writes video directly (moviepy is removed).
 
-**v2.8.0 — HAT Enhancement**
+**v2.8.0: HAT upscale**
 
-- HAT and HAT-GAN super-resolution alongside Real-ESRGAN and SwinIR
-- LRU caches, tiled inference, integration tests
+- HAT and HAT-GAN upscale, next to Real-ESRGAN and SwinIR.
+- Model caches, tiled upscale, integration tests.
 
 Full history: [IMPROVEMENTS.md](IMPROVEMENTS.md)
 
@@ -571,28 +622,28 @@ Full history: [IMPROVEMENTS.md](IMPROVEMENTS.md)
 
 ## Credits
 
-- [InsightFace](https://github.com/deepinsight/insightface): face analysis & swapping
-- [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN): upscaling
+- [InsightFace](https://github.com/deepinsight/insightface): face analysis and face swap
+- [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN): upscale
 - [ONNX Runtime](https://github.com/microsoft/onnxruntime) / [TensorRT](https://developer.nvidia.com/tensorrt) / [OpenVINO](https://github.com/openvinotoolkit/openvino): inference
 - [FaceFusion assets](https://github.com/facefusion/facefusion-assets): HyperSwap, GHOST, SimSwap and XSeg model files
 - [DeepFaceLab](https://github.com/iperov/DeepFaceLab): XSeg occluder and the DFM model format
 - [facexlib](https://github.com/xinntao/facexlib): BiSeNet face parsing
 - [thebiglaskowski/faceoff](https://github.com/thebiglaskowski/faceoff): the original FaceOff
-- [Gradio](https://github.com/gradio-app/gradio): UI
-- [FFmpeg](https://ffmpeg.org/): media I/O
+- [Gradio](https://github.com/gradio-app/gradio): user interface
+- [FFmpeg](https://ffmpeg.org/): video and GIF read and write
 
 ---
 
 ## License
 
-FaceOff's own source code is released under the **MIT License** — see [LICENSE](LICENSE).
+The source code of FaceOff has the **MIT License**. See [LICENSE](LICENSE).
 
 > [!IMPORTANT]
-> FaceOff depends on pretrained models that carry their own, more restrictive terms. In particular the InsightFace `inswapper` model and **CodeFormer** are licensed for **non-commercial research use only**, which makes the project *as a whole* effectively non-commercial. The default HyperSwap model has a research license with use restrictions, and the XSeg occluder is GPL-3.0. FaceOff downloads these models when you use them; this repository does not contain them. See [NOTICE](NOTICE) for the full breakdown of third-party model licenses and the responsible-use disclaimer. **Obtain consent before modifying anyone's likeness.**
+> FaceOff uses trained models that have their own, stricter licenses. The InsightFace `inswapper` model and **CodeFormer** are for **non-commercial research only**. Thus, you can use FaceOff as a whole only for non-commercial work. The default HyperSwap model has a research license with limits. The XSeg occluder has the GPL-3.0 license. FaceOff downloads these models when you use them. This repository does not contain them. See [NOTICE](NOTICE) for all model licenses and the responsible-use statement. **Get permission before you change the face of a person.**
 
 <div align="center">
 
-Built with [InsightFace](https://github.com/deepinsight/insightface) · [ONNX Runtime](https://github.com/microsoft/onnxruntime) · [Gradio](https://github.com/gradio-app/gradio) · [uv](https://docs.astral.sh/uv/) &nbsp;|&nbsp; MIT License
+Made with [InsightFace](https://github.com/deepinsight/insightface) · [ONNX Runtime](https://github.com/microsoft/onnxruntime) · [Gradio](https://github.com/gradio-app/gradio) · [uv](https://docs.astral.sh/uv/) &nbsp;|&nbsp; MIT License
 
 [GitHub Issues](https://github.com/znraznra/faceoff/issues) · [Blog post](https://thebiglaskowski.com/blog/face-swapping-with-ai/)
 
