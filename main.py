@@ -51,15 +51,28 @@ setup_nvidia_library_path()
 preload_nvidia_libraries()
 
 from processing.model_preloader import preload_models
-from ui.app import create_app
-from ui.faceoff_theme import get_theme
 from utils.model_cache import get_cache_info
 from utils.tensorrt_utils import is_tensorrt_available
 
 logger = logging.getLogger("FaceOff")
 
-# Selected by ui.theme in config.yaml ("soft" or "neon").
-GRADIO_THEME, CUSTOM_CSS, _ = get_theme()
+# ui.layout in config.yaml: "studio" (default, one-screen create panel) or
+# "classic" (the Image / GIF / Video tabs, styled by ui.theme).
+UI_LAYOUT = config.ui_layout
+if UI_LAYOUT == "studio":
+    from ui.studio_app import create_studio_app as create_app
+    from ui.studio_theme import CSS as CUSTOM_CSS
+    from ui.studio_theme import HEAD as CUSTOM_HEAD
+    from ui.studio_theme import studio_theme
+
+    GRADIO_THEME = studio_theme()
+else:
+    from ui.app import create_app
+    from ui.faceoff_theme import get_theme
+
+    # Selected by ui.theme in config.yaml ("soft" or "neon").
+    GRADIO_THEME, CUSTOM_CSS, _ = get_theme()
+    CUSTOM_HEAD = None
 
 _tensorrt_ok = is_tensorrt_available()
 
@@ -191,6 +204,7 @@ if __name__ == "__main__":
         share=config.share,
         theme=GRADIO_THEME,
         css=CUSTOM_CSS,
+        head=CUSTOM_HEAD,
         # No upload cap: videos have no size limit; images and GIFs are
         # checked against limits.max_file_size_mb after upload.
         max_file_size=None,

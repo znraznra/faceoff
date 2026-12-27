@@ -365,8 +365,12 @@ ui:
   # Stop the server (and free GPU memory) after this many minutes with nobody
   # using the UI. Never stops during a running swap. 0 = never.
   idle_shutdown_minutes: 30
-  # UI theme: "soft" = original restrained purple/pink look
-  #           "neon" = cyber/glass redesign
+  # UI layout: "studio"  = one screen: create panel + result canvas (default)
+  #            "classic" = the Image / GIF / Video tabs
+  # Unknown values fall back to "studio" with a warning. Restart to apply.
+  layout: "studio"
+  # Theme of the classic layout: "soft" = original restrained purple/pink look
+  #                              "neon" = cyber/glass redesign
   # Unknown values fall back to "soft" with a warning.
   theme: "soft"
 

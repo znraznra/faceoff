@@ -13,6 +13,7 @@ from typing import Any
 
 import gradio as gr
 
+from ui.settings_help import help_for
 from utils.config_manager import config
 
 logger = logging.getLogger("FaceOff")
@@ -42,6 +43,7 @@ RESTART_KEYS = {
     ("ui", "server_port"),
     ("ui", "share"),
     ("ui", "idle_shutdown_minutes"),
+    ("ui", "layout"),
     ("logging", "log_file"),
     ("logging", "json_log_file"),
     ("model_cache", "tensorrt_cache_dir"),
@@ -705,7 +707,15 @@ SECTIONS: list[tuple[str, list[Any]]] = [
             _Text(("ui", "server_name"), "Bind address", "127.0.0.1"),
             _Int(("ui", "server_port"), "Port", 7860, 1024, 65535),
             _Bool(("ui", "share"), "Public Gradio link", False),
-            _Choice(("ui", "theme"), "Theme", tuple(THEMES), "soft"),
+            _Choice(
+                ("ui", "layout"),
+                "Layout (restart to apply)",
+                ("studio", "classic"),
+                "studio",
+                "studio: one screen with a create panel and a result canvas. "
+                "classic: the Image / GIF / Video tabs",
+            ),
+            _Choice(("ui", "theme"), "Theme (classic layout)", tuple(THEMES), "soft"),
             _Int(("ui", "queue_max_size"), "Max queued requests", 20, 1, 100),
             _Int(
                 ("ui", "queue_concurrency_limit"),
@@ -952,7 +962,7 @@ def discard_settings_values() -> list[Any]:
 def _build_widget(spec):
     current = config.get(*spec.path, default=spec.default)
     if isinstance(spec, _Bool):
-        return gr.Checkbox(label=spec.label, value=bool(current), info=spec.info)
+        return gr.Checkbox(label=spec.label, value=bool(current), info=help_for(spec))
     if isinstance(spec, _Int):
         return gr.Slider(
             minimum=spec.minimum,
@@ -960,7 +970,7 @@ def _build_widget(spec):
             step=spec.step,
             value=int(current),
             label=spec.label,
-            info=spec.info,
+            info=help_for(spec),
         )
     if isinstance(spec, _Float):
         return gr.Slider(
@@ -969,20 +979,20 @@ def _build_widget(spec):
             step=spec.step,
             value=float(current),
             label=spec.label,
-            info=spec.info,
+            info=help_for(spec),
         )
     if isinstance(spec, _Text):
         return gr.Textbox(
             value="" if current is None else str(current),
             label=spec.label,
-            info=spec.info,
+            info=help_for(spec),
         )
     if isinstance(spec, _Choice):
         return gr.Dropdown(
             choices=list(spec.choices),
             value=current if current in spec.choices else spec.default,
             label=spec.label,
-            info=spec.info,
+            info=help_for(spec),
         )
     if isinstance(spec, _IntChoice):
         try:
@@ -993,13 +1003,13 @@ def _build_widget(spec):
             choices=list(spec.choices),
             value=value,
             label=spec.label,
-            info=spec.info,
+            info=help_for(spec),
         )
     if isinstance(spec, _Csv):
         return gr.Textbox(
             value=", ".join(current or spec.default),
             label=spec.label,
-            info=spec.info,
+            info=help_for(spec),
         )
     raise ValueError(f"Cannot build widget for {spec.label}")
 
@@ -1041,7 +1051,7 @@ def create_settings_tab() -> dict:
                                     maximum=spec.maximum,
                                     precision=0,
                                     label=f"{spec.label} — width",
-                                    info=spec.info,
+                                    info=help_for(spec),
                                 )
                             )
                             field_widgets.append(
