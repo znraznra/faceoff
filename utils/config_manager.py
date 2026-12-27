@@ -563,6 +563,19 @@ class Config:
         return self.ui_share
 
     @property
+    def ui_layout(self) -> str:
+        """UI layout: "studio" (default) or "classic". Unknown values give "studio"."""
+        value = (
+            str(self.get("ui", "layout", default="studio") or "studio").strip().lower()
+        )
+        if value not in ("studio", "classic"):
+            logger.warning(
+                "Unknown ui.layout %r; using 'studio'. Valid: studio, classic", value
+            )
+            return "studio"
+        return value
+
+    @property
     def ui_theme(self) -> str:
         """UI theme name — "soft" or "neon". See ui/faceoff_theme.py."""
         return self.get("ui", "theme", default="soft")

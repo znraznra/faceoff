@@ -19,6 +19,8 @@ import json
 import logging
 import os
 import signal
+import subprocess
+import sys
 import threading
 import time
 from contextlib import contextmanager
@@ -185,6 +187,71 @@ def request_shutdown(
     timer.daemon = True
     timer.start()
     return True
+
+
+# Run by a helper process: wait for the old server to exit, then start it again.
+_RELAUNCH_CODE = r"""
+import os, subprocess, sys, time
+
+pid, cwd, cmd = int(sys.argv[1]), sys.argv[2], sys.argv[3:]
+
+
+def alive(p):
+    if os.name == "nt":
+        import ctypes
+
+        handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, p)
+        if not handle:
+            return False
+        code = ctypes.c_ulong()
+        ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
+        ctypes.windll.kernel32.CloseHandle(handle)
+        return code.value == 259  # STILL_ACTIVE
+    try:
+        os.kill(p, 0)
+    except OSError:
+        return False
+    return True
+
+
+deadline = time.time() + 90
+while alive(pid) and time.time() < deadline:
+    time.sleep(0.5)
+time.sleep(1.0)  # let the OS release the port
+subprocess.Popen(cmd, cwd=cwd)
+"""
+
+
+def relaunch_command() -> list:
+    """The command that started this server (same interpreter and arguments)."""
+    return [sys.executable, *sys.argv]
+
+
+def _restart_terminate() -> None:
+    """Start the relaunch helper, then stop this process as for a shutdown."""
+    cmd = relaunch_command()
+    try:
+        subprocess.Popen(
+            [sys.executable, "-c", _RELAUNCH_CODE, str(os.getpid()), os.getcwd(), *cmd],
+            cwd=os.getcwd(),
+            close_fds=True,
+        )
+        logger.info("Restart helper started; it runs: %s", " ".join(cmd))
+    except Exception as exc:
+        logger.error("Could not start the restart helper: %s", exc)
+    _default_terminate()
+
+
+def request_restart(reason: str, delay: float = 1.5) -> bool:
+    """
+    Stop the server like ``request_shutdown`` (running job cancelled, models
+    released), then start it again with the same command, folder and
+    environment. Returns False if a shutdown or restart is already on its way.
+    """
+    logger.info("Restart requested: %s", reason)
+    return request_shutdown(
+        f"restart ({reason})", delay=delay, terminate=_restart_terminate
+    )
 
 
 def start_idle_watchdog(

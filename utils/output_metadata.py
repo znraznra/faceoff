@@ -49,6 +49,35 @@ def build_settings_from_options(opts: Any) -> Dict[str, Any]:
     raise TypeError(f"Unsupported options type: {type(opts)!r}")
 
 
+#: face_detection.* values that shape a swap but are not in ProcessOptions:
+#: the pipeline reads them from config at use time, so record them here.
+SWAP_CONFIG_KEYS = (
+    "swap_model",
+    "swap_pixel_boost",
+    "keep_original_mouth",
+    "mouth_retention",
+    "occlusion_mask",
+    "occluder_model",
+    "occlusion_temporal_smoothing",
+)
+
+
+def current_swap_settings() -> Dict[str, Any]:
+    """The swap model and mask settings in use now (from config)."""
+    try:
+        from utils.config_manager import config
+    except Exception:  # pragma: no cover - config always importable in the app
+        return {}
+    out = {
+        key: _serialize_value(config.get("face_detection", key))
+        for key in SWAP_CONFIG_KEYS
+    }
+    if out.get("swap_model") == "dfm":
+        dfm = config.get("face_detection", "dfm_model_path", default="") or ""
+        out["dfm_model"] = Path(str(dfm)).name
+    return {k: v for k, v in out.items() if v is not None}
+
+
 def save_output_metadata(output_path: str | Path, opts: Any) -> Optional[Path]:
     """
     Write processing settings next to an output file.
@@ -66,6 +95,7 @@ def save_output_metadata(output_path: str | Path, opts: Any) -> Optional[Path]:
         "output_file": out.name,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "settings": build_settings_from_options(opts),
+        "swap": current_swap_settings(),
     }
 
     meta_path = metadata_path_for(out)
